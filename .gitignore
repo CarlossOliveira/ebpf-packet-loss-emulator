@@ -35,3 +35,9 @@ docs-venv/
 # Python bytecode and cache
 *.pyc
 __pycache__/
+
+*.gitignore.*
+
+# Env: só os ficheiros .example entram no repositório (os reais ficam locais).
+*.env*
+!*.env.example
