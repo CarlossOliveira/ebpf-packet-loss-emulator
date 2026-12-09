@@ -5,8 +5,15 @@ import { pathToFileURL } from "node:url";
 import { loadConfig } from "./automationConfig.mjs";
 
 // The template's HTML comments are instructions; a section with only those counts as empty.
+// It repeats until stable: removing one comment can join the pieces around it into a new one ("<!<!---->--").
 function stripComments(text) {
-    return text.replace(/<!--[\s\S]*?-->/g, "");
+    let previous;
+    let current = text;
+    do {
+        previous = current;
+        current = previous.replace(/<!--[\s\S]*?-->/g, "");
+    } while (current !== previous);
+    return current;
 }
 
 function readSections(body) {

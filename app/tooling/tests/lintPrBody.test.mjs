@@ -19,6 +19,11 @@ test("the untouched template fails on every section", () => {
     assert.equal(findProblems(template).length, 4);
 });
 
+test("nested comments leave no comment behind", () => {
+    const body = "## Summary\n<!<!-- a -->-- b -->\n\n## Why\ny\n\n## Test plan\nz\n\n## Checklist\n- [x] ok\n";
+    assert.deepEqual(findProblems(body), ['section "## Summary" is empty']);
+});
+
 test("a missing section is reported", () => {
     const body = "## Summary\nx\n\n## Why\ny\n\n## Checklist\n- [x] ok\n";
     assert.deepEqual(findProblems(body), ['missing section "## Test plan"']);
