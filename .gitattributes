@@ -1,0 +1,63 @@
+# Line endings, diff and merge behaviour, GitHub language statistics and `git archive` content.
+# Check a path with: git check-attr -a <path>
+
+# Text files: normalise to LF in the repository and in the working tree (the disk may be NTFS).
+* text=auto eol=lf
+
+# --- Source files, with diff hunks that name the enclosing function or section ---
+*.c      text eol=lf diff=cpp
+*.h      text eol=lf diff=cpp
+*.md     text eol=lf diff=markdown
+*.html   text eol=lf diff=html
+*.css    text eol=lf diff=css
+*.py     text eol=lf diff=python
+*.mjs    text eol=lf diff=javascript
+*.js     text eol=lf diff=javascript
+*.sh     text eol=lf
+*.json   text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+*.svg    text eol=lf
+*.txt    text eol=lf
+Makefile text eol=lf
+Doxyfile text eol=lf
+
+# Git hooks have no extension and must stay LF to run.
+.githooks/* text eol=lf
+
+# --- Binary files: never converted, never diffed as text ---
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.o    binary
+*.a    binary
+*.so   binary
+*.elf  binary
+
+# --- Generated files: collapsed in pull request diffs and left out of language statistics ---
+# vmlinux.h is generated from the kernel's BTF and is git-ignored; the rule covers an accidental add.
+**/vmlinux.h       linguist-generated=true -diff
+app/pnpm-lock.yaml linguist-generated=true -diff
+
+# --- Vendored third-party code: left out of language statistics and diffs ---
+deployment/github-pages/assets/doxygen/theme/**      linguist-vendored=true -diff
+deployment/github-pages/assets/doxygen/extensions/** linguist-vendored=true -diff
+LICENSE                                              linguist-documentation=true
+
+# --- Documentation: left out of language statistics ---
+deployment/github-pages/** linguist-documentation=true
+*.md                       linguist-documentation=true
+# The project's own header template is source, not vendored code.
+deployment/github-pages/assets/doxygen/header.html linguist-documentation=true
+# Python plugins of the docs site are tooling, not part of the product.
+deployment/github-pages/plugins/** linguist-documentation=true
+
+# --- Tests and tooling count as code but are not part of a source archive ---
+.gitattributes export-ignore
+.github/       export-ignore
+.githooks/     export-ignore
+app/tooling/   export-ignore
+app/services/loader/tests/ export-ignore
+deployment/    export-ignore
