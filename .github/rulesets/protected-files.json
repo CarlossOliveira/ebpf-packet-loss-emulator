@@ -1,12 +1,23 @@
 {
-    "name": "protected-paths",
+    "name": "protected-files",
     "target": "push",
     "enforcement": "active",
-    "bypass_actors": [{ "actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always" }],
+    "bypass_actors": [
+        {
+            "actor_id": 5,
+            "actor_type": "RepositoryRole",
+            "bypass_mode": "always"
+        }
+    ],
     "rules": [
         {
             "type": "file_path_restriction",
-            "parameters": { "restricted_file_paths": [".github/CODEOWNERS", ".github/rulesets/**"] }
+            "parameters": {
+                "restricted_file_paths": [
+                    ".github/CODEOWNERS",
+                    ".github/rulesets/**"
+                ]
+            }
         }
     ]
 }
