@@ -1,4 +1,4 @@
-# Only the owner can approve a change to these paths. The `main` ruleset requires code owner review.
-# Everything else needs only the three approvals of the ruleset.
+# Reviewers requested automatically when these paths change.
+# The `protected-paths` push ruleset already rejects any push that touches them, except from an admin.
 /.github/CODEOWNERS @CarlossOliveira
 /.github/rulesets/ @CarlossOliveira
