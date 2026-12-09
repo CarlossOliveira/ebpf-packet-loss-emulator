@@ -1,0 +1,6 @@
+# Forms only: a blank issue would skip the required fields.
+blank_issues_enabled: false
+contact_links:
+    - name: Security vulnerability
+      url: https://github.com/CarlossOliveira/ebpf-packet-loss-emulator/security/policy
+      about: Report it privately, never in a public issue.

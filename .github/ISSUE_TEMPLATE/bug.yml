@@ -1,0 +1,36 @@
+name: Bug report
+description: The emulator does not behave as it should.
+# Issue titles follow Conventional Commits too (checked by .github/workflows/conventions.yml): fix(scope): subject
+title: "fix: "
+labels: [bug]
+body:
+    - type: textarea
+      id: what-happened
+      attributes:
+          label: What happened
+          description: What you saw, and what you expected instead.
+      validations:
+          required: true
+    - type: textarea
+      id: steps
+      attributes:
+          label: Steps to reproduce
+          placeholder: |
+              1. load -m tc_bernoulli -i eth0 -a ingress
+              2. config packet_loss_percentage=50
+              3. ...
+      validations:
+          required: true
+    - type: input
+      id: environment
+      attributes:
+          label: Kernel, distribution and libbpf version
+          placeholder: Linux 6.12, Fedora 41, libbpf 1.6.0
+      validations:
+          required: true
+    - type: textarea
+      id: output
+      attributes:
+          label: Output
+          description: The CLI output, `dmesg` lines or verifier log.
+          render: text
