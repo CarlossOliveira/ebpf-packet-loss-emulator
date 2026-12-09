@@ -2,13 +2,6 @@
 #define STRING_UTILS_H
 
 /**
- * @brief Converts a string to lowercase.
- *
- * @param str The string to convert.
- */
-void lower(char *str);
-
-/**
  * @brief Counts the occurrences of a character in a string.
  *
  * @param str The string to search.

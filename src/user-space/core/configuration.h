@@ -1,24 +1,20 @@
 #ifndef CONFIGURATION_H
 #define CONFIGURATION_H
 
-#include "globals.h"
+#include "common.h"
+
+#include <stddef.h>
 
 /**
- * @brief Parses the raw attachment point string and updates the application context with the corresponding attachment
- * flags.
+ * @brief Reads the configuration key names declared in the '.config_keys' section of a module.
  *
- * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param raw_attach_points A string containing the raw attachment point specifications.
- */
-void set_attachment_points(app_context_t *ctx, const char *raw_attach_points);
-
-/**
- * @brief Loads the specified eBPF module, updates the application context with the module information, and loads
- * config keys from the eBPF object if available.
+ * At most max_keys names are read; the rest of the section is ignored.
  *
- * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param module_name The name of the eBPF module to load.
+ * @param object_path The path to the module's eBPF object file.
+ * @param keys Receives the key names, each zero-terminated. Unused entries are emptied.
+ * @param max_keys The number of entries in keys.
+ * @return The number of keys read, or -1 if the object has no '.config_keys' section.
  */
-void set_module(app_context_t *ctx, char *module_name);
+int read_config_keys(const char *object_path, char (*keys)[CONFIG_KEY_SIZE], size_t max_keys);
 
 #endif // !CONFIGURATION_H

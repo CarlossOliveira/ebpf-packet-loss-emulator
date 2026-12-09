@@ -1,7 +1,7 @@
 #ifndef LIST_H
 #define LIST_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define LIST_MODULES_COMMAND "list"
 
@@ -27,8 +27,9 @@
 /**
  * @brief Handles the 'list' command, displaying the names of available eBPF modules in the module search directory.
  *
- * @param input An array of strings representing the command-line arguments.
+ * @param ctx A pointer to the application context containing the BPF and interface information.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void list_modules_command(char **input);
+void list_modules_command(app_context_t *ctx, char **args);
 
 #endif // !LIST_H

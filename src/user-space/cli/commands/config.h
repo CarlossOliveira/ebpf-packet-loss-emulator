@@ -1,7 +1,7 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define CONFIG_MODULE_COMMAND "config"
 
@@ -38,9 +38,9 @@
  * @brief Handles the 'config' command, allowing the user to update configuration parameters of the currently loaded
  * eBPF module.
  *
- * @param ctx Application context.
- * @param input An array of strings representing the command-line arguments.
+ * @param ctx A pointer to the application context containing the BPF and interface information.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void config_module_command(app_context_t *ctx, char **input);
+void config_module_command(app_context_t *ctx, char **args);
 
 #endif // !CONFIG_H

@@ -45,7 +45,6 @@ cleanup_test_environment() {
 setup_test_environment() {
     echo "[*] Setting up test environment..."
 
-    # Garante estado limpo
     cleanup_test_environment
 
     echo "[*] Creating network namespaces..."

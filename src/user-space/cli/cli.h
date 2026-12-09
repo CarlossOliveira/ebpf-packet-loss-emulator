@@ -1,7 +1,9 @@
 #ifndef CLI_H
 #define CLI_H
 
-#include "globals.h"
+#include "app_context.h"
+
+#include <stddef.h>
 
 /**
  * @brief Starts the command-line interface (CLI) for the application, allowing the user to interact with the loaded BPF
@@ -12,12 +14,12 @@
 void cli(app_context_t *ctx);
 
 /**
- * @brief Handles user input from the CLI, parsing commands and executing the corresponding actions.
+ * @brief Handles one line of user input, parsing the command and running its handler.
  *
  * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param input The user input string.
+ * @param line The user input string.
  */
-void handle_input(app_context_t *ctx, const char *input);
+void handle_input(app_context_t *ctx, const char *line);
 
 /**
  * @brief Prompts the user for input and reads a line of text from the console. Creates a history of entered commands
@@ -26,8 +28,8 @@ void handle_input(app_context_t *ctx, const char *input);
  * @param prompt The prompt message to display to the user.
  * @param buffer A pointer to a character array where the input will be stored.
  * @param size The size of the buffer in bytes.
- * @return 0 on success, -1 on failure.
+ * @return 0 on success, 1 on end of input or invalid arguments.
  */
-int input(char *prompt, char *buffer, size_t size);
+int read_line(const char *prompt, char *buffer, size_t size);
 
 #endif // !CLI_H

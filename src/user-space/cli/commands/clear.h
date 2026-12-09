@@ -1,6 +1,8 @@
 #ifndef CLEAR_H
 #define CLEAR_H
 
+#include "app_context.h"
+
 #define CLEAR_SCREEN_COMMAND "clear"
 
 #define CLEAR_HELP_MESSAGE                                                                                             \
@@ -24,8 +26,9 @@
 /**
  * @brief Handles the 'clear' command, clearing the terminal screen and redrawing the prompt.
  *
- * @param input An array of strings representing the command-line arguments.
+ * @param ctx A pointer to the application context containing the BPF and interface information.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void clear_screen_command(char **input);
+void clear_screen_command(app_context_t *ctx, char **args);
 
 #endif // !CLEAR_H

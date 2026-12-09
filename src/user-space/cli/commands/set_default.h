@@ -1,7 +1,7 @@
 #ifndef SET_DEFAULT_H
 #define SET_DEFAULT_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define SET_DEFAULT_COMMAND "set-default"
 
@@ -72,8 +72,8 @@
  * @brief Handles the 'set-default' command, allowing the user to configure default values for module loading.
  *
  * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param input An array of strings representing the command-line arguments.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void set_default_command(app_context_t *ctx, char **input);
+void set_default_command(app_context_t *ctx, char **args);
 
 #endif // !SET_DEFAULT_H

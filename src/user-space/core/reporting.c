@@ -1,35 +1,53 @@
 #include "reporting.h"
 
-#include "globals.h"
+#include "app_context.h"
 
 #include "io_utils.h"
 #include "time_utils.h"
 
 #include <bpf/bpf.h>
+#include <bpf/libbpf.h>
+#include <inttypes.h>
 #include <libgen.h>
-#include <sys/stat.h>
-#include <errno.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 /**
- * @brief Reads a uint64_t value from a BPF map given its file descriptor and a key.
- *
- * @param map_fd The file descriptor of the stats map.
- * @param key The key to look up in the stats map.
- * @return The uint64_t value associated with the key, or 0 on failure.
+ * @brief Counters read from the stats map, already summed across CPUs.
  */
-static uint64_t read_stats_map(int map_fd, uint8_t key);
+typedef struct {
+	uint64_t packets_processed;
+	uint64_t packets_dropped;
+	uint64_t total_execution_time;
+} stats_t;
 
 /**
- * @brief Dumps data to a log file.
+ * @brief Reads every counter of the stats map.
  *
- * @param filename The name of the log file.
- * @param data The data to dump.
- * @return int 0 on success, or -1 on failure.
+ * @param map_fd The file descriptor of the per-CPU stats map.
+ * @param stats Receives the counters; they stay 0 if a read fails.
+ * @return 0 on success, -1 on failure.
  */
-static int dump_to_log_file(const char *filename, const char *data);
+static int read_stats(int map_fd, stats_t *stats);
+
+/**
+ * @brief Writes the human-readable report into a buffer.
+ */
+static void format_stats_text(const stats_t *stats, const char *module, const char *time, char *buffer, size_t size);
+
+/**
+ * @brief Writes the JSON log line into a buffer.
+ */
+static void format_stats_json(const stats_t *stats, const char *module, const char *time, char *buffer, size_t size);
+
+/**
+ * @brief Appends one line to a log file and creates its directory if needed.
+ *
+ * @return 0 on success, -1 on failure.
+ */
+static int append_log_line(const char *path, const char *line);
 
 int dump_stats(const app_context_t *ctx)
 {
@@ -37,86 +55,93 @@ int dump_stats(const app_context_t *ctx)
 		print(WARNING, "Stats map not available");
 		return 1;
 	}
-	if (strlen(ctx->bpf.module_name) == 0) {
+	if (ctx->bpf.module_name[0] == '\0')
 		return 1;
-	}
 
-	char stats[1024];
+	stats_t stats = {0};
+	if (read_stats(ctx->bpf.maps.stats_map_fd, &stats) != 0)
+		print(WARNING, "Failed to read some statistics");
+
 	char time_buffer[20];
-
 	get_current_time(time_buffer, sizeof(time_buffer));
-	uint64_t packets_processed = 0;
-	uint64_t packets_dropped = 0;
-	uint64_t total_execution_time = 0;
-	if (ctx->bpf.maps.stats_map_fd > 0) {
-		packets_processed = read_stats_map(ctx->bpf.maps.stats_map_fd, PACKETS_PROCESSED);
-		packets_dropped = read_stats_map(ctx->bpf.maps.stats_map_fd, PACKETS_DROPPED);
-		total_execution_time = read_stats_map(ctx->bpf.maps.stats_map_fd, TOTAL_EXECUTION_TIME);
-	}
 
-	snprintf(stats, sizeof(stats),
-		 "---------- STATS ----------\n[%s]\nBPF Module: "
-		 "%s\nPackets processed: %lu\nPackets dropped: %lu\nTotal "
-		 "execution time: %lu "
-		 "ns\n---------------------------",
-		 time_buffer, strlen(ctx->bpf.module_name) > 0 ? ctx->bpf.module_name : "Module not loaded",
-		 packets_processed, packets_dropped, total_execution_time);
+	char text[1024];
+	format_stats_text(&stats, ctx->bpf.module_name, time_buffer, text, sizeof(text));
 	printf("%s", BLUE);
-	print(NULL, "%s", stats);
+	print(NULL, "%s", text);
 	printf("%s", RESET);
 
-	snprintf(stats, sizeof(stats),
-		 "{\"module\":\"%s\","
-		 "\"timestamp\":\"%s\","
-		 "\"packets_processed\":%lu,"
-		 "\"packets_dropped\":%lu,"
-		 "\"total_execution_time\":%lu}",
-		 strlen(ctx->bpf.module_name) > 0 ? ctx->bpf.module_name : "Module not loaded", time_buffer,
-		 packets_processed, packets_dropped, total_execution_time);
+	char json[1024];
+	format_stats_json(&stats, ctx->bpf.module_name, time_buffer, json, sizeof(json));
 
-	return dump_to_log_file(LOG_FILE, stats);
+	return append_log_line(LOG_FILE, json) == 0 ? 0 : 1;
 }
 
-static uint64_t read_stats_map(int map_fd, uint8_t key)
+static int read_stats(int map_fd, stats_t *stats)
 {
-	uint64_t value = 0;
+	int cpus = libbpf_num_possible_cpus();
+	if (cpus <= 0)
+		return -1;
 
-	if (map_fd < 0)
-		return 0;
+	uint64_t *per_cpu = calloc((size_t)cpus, sizeof(*per_cpu));
+	if (!per_cpu)
+		return -1;
 
-	if (bpf_map_lookup_elem(map_fd, &key, &value) != 0)
-		return 0;
+	uint64_t *targets[] = {&stats->packets_processed, &stats->packets_dropped, &stats->total_execution_time};
+	int keys[] = {PACKETS_PROCESSED, PACKETS_DROPPED, TOTAL_EXECUTION_TIME};
+	int ret = 0;
 
-	return value;
-}
+	for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); i++) {
+		uint32_t key = (uint32_t)keys[i];
 
-static int dump_to_log_file(const char *filename, const char *data)
-{
-	FILE *file = fopen(filename, "a");
-
-	if (!file) {
-		// Extract directory from filename
-		char path[AF_MAX];
-		snprintf(path, sizeof(path), "%s", filename);
-
-		// Create directory if it doesn't exist
-		char *dir = dirname(path);
-		if (mkdir(dir, 0755) != 0 && errno != EEXIST) {
-			print(ERROR, "Failed to create log directory");
-			return 1;
+		if (bpf_map_lookup_elem(map_fd, &key, per_cpu) != 0) {
+			ret = -1;
+			continue;
 		}
 
-		// Try opening the file again
-		file = fopen(filename, "a");
-
-		if (!file) {
-			print(ERROR, "Failed to open log file");
-			return 1;
-		}
+		for (int cpu = 0; cpu < cpus; cpu++)
+			*targets[i] += per_cpu[cpu];
 	}
 
-	fprintf(file, "%s\n", data);
-	fclose(file);
+	free(per_cpu);
+	return ret;
+}
 
-	return 0;
+static void format_stats_text(const stats_t *stats, const char *module, const char *time, char *buffer, size_t size)
+{
+	snprintf(buffer, size,
+		 "---------- STATS ----------\n[%s]\nBPF Module: %s\nPackets processed: %" PRIu64
+		 "\nPackets dropped: %" PRIu64 "\nTotal execution time: %" PRIu64 " ns\n---------------------------",
+		 time, module, stats->packets_processed, stats->packets_dropped, stats->total_execution_time);
+}
+
+static void format_stats_json(const stats_t *stats, const char *module, const char *time, char *buffer, size_t size)
+{
+	snprintf(buffer, size,
+		 "{\"module\":\"%s\",\"timestamp\":\"%s\",\"packets_processed\":%" PRIu64
+		 ",\"packets_dropped\":%" PRIu64 ",\"total_execution_time\":%" PRIu64 "}",
+		 module, time, stats->packets_processed, stats->packets_dropped, stats->total_execution_time);
+}
+
+static int append_log_line(const char *path, const char *line)
+{
+	char directory[PATH_MAX];
+	snprintf(directory, sizeof(directory), "%s", path);
+
+	if (make_path(dirname(directory)) != 0) {
+		print(ERROR, "Failed to create log directory");
+		return -1;
+	}
+
+	FILE *file = fopen(path, "a");
+	if (!file) {
+		print(ERROR, "Failed to open log file");
+		return -1;
+	}
+
+	int ret = fprintf(file, "%s\n", line) < 0 ? -1 : 0;
+	if (fclose(file) != 0)
+		ret = -1;
+
+	return ret;
 }

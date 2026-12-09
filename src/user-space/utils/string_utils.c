@@ -1,19 +1,9 @@
 #include "string_utils.h"
 
-#include <ctype.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
-
-void lower(char *str)
-{
-	if (!str)
-		return;
-
-	for (size_t i = 0; str[i] != '\0'; i++)
-		str[i] = (char)tolower((unsigned char)str[i]);
-}
 
 int count_char(const char *str, char c)
 {

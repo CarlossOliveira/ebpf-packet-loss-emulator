@@ -1,8 +1,8 @@
 /**
- * @brief Global variables for the user-space application.
+ * @brief Types that describe the state of the user-space application.
  */
-#ifndef USER_SPACE_GLOBALS_H
-#define USER_SPACE_GLOBALS_H
+#ifndef APP_CONTEXT_H
+#define APP_CONTEXT_H
 
 #include <bpf/libbpf.h>
 #include <stdatomic.h>
@@ -12,16 +12,6 @@
 #include "common.h"
 
 #define LOG_FILE "logs/packet_loss_emulator.log"
-
-// Command definitions
-#define LIST_MODULES_COMMAND "list"
-#define LOAD_MODULE_COMMAND "load"
-#define UNLOAD_MODULE_COMMAND "unload"
-#define CHANGE_CONFIG_COMMAND "config"
-#define STATS_COMMAND "stats"
-#define HELP_COMMAND "help"
-#define CLEAR_SCREEN_COMMAND "clear"
-#define EXIT_COMMAND "exit"
 
 /**
  * @brief Structure to hold runtime events that can be triggered by the CLI or other parts of the application, such as
@@ -72,7 +62,7 @@ typedef struct {
 	interface_context_t interface; /**< Interface-related context and state. */
 } app_context_t;
 
+// ponytail: global because the signal handler has no other way to reach the flags.
 extern runtime_events_t *runtime_events;
-extern app_context_t *app_ctx;
 
-#endif // !USER_SPACE_GLOBALS_H
+#endif // !APP_CONTEXT_H

@@ -1,109 +1,90 @@
 #include "load.h"
 
-#include "globals.h"
-
 #include "bpf_manager.h"
 #include "configuration.h"
-
-#include "commands.h"
+#include "parsing.h"
 
 #include "io_utils.h"
-#include "elf_utils.h"
-#include "string_utils.h"
 
-#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
 
-void load_module_command(app_context_t *ctx, char **input)
+/**
+ * @brief Resolves the attachment points and interface from the options or the defaults.
+ *
+ * @return 0 on success, -1 on invalid options.
+ */
+static int apply_interface_options(app_context_t *ctx, const load_options_t *options);
+
+/**
+ * @brief Loads the module, attaches it and reads its configuration keys.
+ */
+static void activate_module(app_context_t *ctx, const char *module_name);
+
+void load_module_command(app_context_t *ctx, char **args)
 {
-	if (input) {
-		if (HELP_FLAG) {
-			print(NULL, LOAD_HELP_MESSAGE);
-			return;
-		}
+	if (ctx->bpf.module_name[0] != '\0') {
+		print(WARNING, "A module is already loaded: %s. Unload it first before loading a new one.",
+		      ctx->bpf.module_name);
+		return;
+	}
 
-		if (strlen(ctx->bpf.module_name) > 0) {
-			print(WARNING, "A module is already loaded: %s. Unload it first before loading a new one.",
-			      ctx->bpf.module_name);
-			return;
-		}
+	load_options_t options;
+	if (parse_load_args(args, &options) != 0)
+		return;
 
-		char attachment_points[40] = {0};
-		char interface[IFNAMSIZ] = {0};
-		char module_name[256] = {0};
+	if (!is_valid_module_name(options.module)) {
+		print(ERROR, "A valid module name is required (letters, digits, '_' and '-'). Usage: load --module "
+			     "\"<module_name>\" --interface \"<interface_name>\"");
+		return;
+	}
 
-		int arg = 1; // Start from 1 to skip the "load" command itself
-		int attachment_point_flag = 0, module_flag = 0, interface_flag = 0;
-		while (input[arg]) {
-			const char *current_arg = input[arg];
+	if (apply_interface_options(ctx, &options) != 0)
+		return;
 
-			if (strcmp(current_arg, "--attachment-point") == 0 || strcmp(current_arg, "-a") == 0) {
-				if (!input[arg + 1]) {
-					print(ERROR, "Missing attachment point value");
-					return;
-				}
+	activate_module(ctx, options.module);
+}
 
-				snprintf(attachment_points, sizeof(attachment_points), "%s", input[arg + 1]);
-				attachment_points[sizeof(attachment_points) - 1] = '\0';
+static int apply_interface_options(app_context_t *ctx, const load_options_t *options)
+{
+	interface_context_t *interface = &ctx->interface;
+	const char *name = options->interface[0] != '\0' ? options->interface : interface->default_interface_name;
 
-				attachment_point_flag++;
-				arg++; // Skip the interface name argument since we've already processed it
-			} else if (strcmp(current_arg, "--module") == 0 || strcmp(current_arg, "-m") == 0) {
-				if (!input[arg + 1]) {
-					print(ERROR, "Missing module name");
-					return;
-				}
+	if (name[0] == '\0') {
+		print(ERROR, "An interface is required. Usage: load --module \"<module_name>\" --interface "
+			     "\"<interface_name>\"");
+		return -1;
+	}
 
-				snprintf(module_name, sizeof(module_name), "%s", input[arg + 1]);
-				module_name[sizeof(module_name) - 1] = '\0';
+	if (options->attach_points[0] != '\0') {
+		if (parse_attach_points(options->attach_points, &interface->tc_attach_points,
+					&interface->xdp_attach_point) != 0)
+			return -1;
+	} else {
+		interface->tc_attach_points = interface->default_tc_attach_points;
+		interface->xdp_attach_point = interface->default_xdp_attach_point;
+	}
 
-				module_flag++;
-				arg++; // Skip the interface name argument since we've already processed it
-			} else if (strcmp(current_arg, "--interface") == 0 || strcmp(current_arg, "-i") == 0) {
-				if (!input[arg + 1]) {
-					print(ERROR, "Missing interface name");
-					return;
-				}
+	snprintf(interface->name, sizeof(interface->name), "%s", name);
+	return 0;
+}
 
-				snprintf(interface, sizeof(interface), "%s", input[arg + 1]);
-				interface[sizeof(interface) - 1] = '\0';
+static void activate_module(app_context_t *ctx, const char *module_name)
+{
+	snprintf(ctx->bpf.module_name, sizeof(ctx->bpf.module_name), "%s", module_name);
 
-				interface_flag++;
-				arg++; // Skip the interface name argument since we've already processed it
-			} else {
-				print(ERROR, "Unknown argument: %s.", input[arg]);
-				return;
-			}
-			arg++;
-		}
+	if (load_bpf_module(ctx) == NULL) {
+		print(ERROR, "Failed to attach module: %s", module_name);
+		ctx->bpf.module_name[0] = '\0';
+		return;
+	}
 
-		// Validate required parameters - either from input or defaults
-		if ((strlen(module_name) == 0 && strlen(ctx->bpf.module_name) == 0) ||
-		    (strlen(interface) == 0 && strlen(ctx->interface.default_interface_name) == 0) ||
-		    (strlen(attachment_points) == 0 && ctx->interface.default_tc_attach_points == 0 &&
-		     ctx->interface.default_xdp_attach_point == 0) ||
-		    attachment_point_flag > 1 || module_flag > 1 || interface_flag > 1) {
-			print(ERROR, "Module name and interface are required. Usage: load --module \"<module_name>\" "
-				     "--interface \"<interface_name>\"");
-			return;
-		}
+	print(SUCCESS, "Module '%s' loaded successfully", ctx->bpf.module_name);
 
-		// Load module and set up context
-		if (strlen(attachment_points) > 0)
-			set_attachment_points(ctx, attachment_points);
-		else {
-			ctx->interface.tc_attach_points = ctx->interface.default_tc_attach_points;
-			ctx->interface.xdp_attach_point = ctx->interface.default_xdp_attach_point;
-		}
-
-		if (strlen(interface) > 0) {
-			snprintf(ctx->interface.name, sizeof(ctx->interface.name), "%s", interface);
-			ctx->interface.name[sizeof(ctx->interface.name) - 1] = '\0';
-		} else {
-			snprintf(ctx->interface.name, sizeof(ctx->interface.name), "%s",
-				 ctx->interface.default_interface_name);
-			ctx->interface.name[sizeof(ctx->interface.name) - 1] = '\0';
-		}
-
-		set_module(ctx, module_name);
+	char path[512];
+	if (build_path(path, sizeof(path), BPF_OBJECT_DIR, module_name, ".bpf.o") != 0 ||
+	    read_config_keys(path, ctx->bpf.config_keys, MAX_CONFIG_ENTRIES) < 0) {
+		print(WARNING, "No config keys found in the eBPF object. Make sure to define a .config_keys "
+			       "section in your eBPF C code if you want to use dynamic configuration.");
 	}
 }

@@ -4,7 +4,7 @@
 /**
  * @brief Checks if the current process has root privileges.
  *
- * @return 0 if the process has root privileges, -1 otherwise.
+ * @return 0 if the process has root privileges, 1 otherwise.
  */
 int require_root(void);
 

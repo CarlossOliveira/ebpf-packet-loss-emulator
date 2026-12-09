@@ -1,7 +1,7 @@
 #ifndef STATS_H
 #define STATS_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define STATS_COMMAND "stats"
 
@@ -31,8 +31,8 @@
  * @brief Handles the 'stats' command, displaying statistics for the currently loaded eBPF module.
  *
  * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param input An array of strings representing the command-line arguments.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void stats_command(const app_context_t *ctx, char **input);
+void stats_command(app_context_t *ctx, char **args);
 
 #endif //! STATS_H

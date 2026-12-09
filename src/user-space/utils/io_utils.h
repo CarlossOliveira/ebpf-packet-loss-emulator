@@ -1,11 +1,10 @@
 #ifndef IO_UTILS_H
 #define IO_UTILS_H
 
-#include <stdatomic.h>
+#include <stddef.h>
 
 #define WARNING "WARNING"
 #define ERROR "ERROR"
-#define CAUTION "CAUTION"
 #define SUCCESS "SUCCESS"
 
 #define RED "\033[31m"
@@ -25,20 +24,23 @@
 void print(const char *code, const char *msg, ...);
 
 /**
- * @brief Waits for a specific character input from the user, with support for interruption.
- *
- * @param expected_char The character to wait for.
- * @param active A pointer to an atomic boolean that indicates whether the waiting should continue. If set to false, the
- * function will return even if the expected character is not received.
- */
-void wait_for_char(char expected_char, atomic_bool *active);
-
-/**
  * @brief Creates a directory path if it does not already exist.
  *
  * @param path The directory path to create.
  * @return 0 on success, -1 on failure.
  */
 int make_path(const char *path);
+
+/**
+ * @brief Builds the path "<dir>/<name><suffix>" into a buffer.
+ *
+ * @param buffer The buffer that receives the path.
+ * @param size The size of the buffer in bytes.
+ * @param dir The directory part.
+ * @param name The file name without suffix.
+ * @param suffix The suffix appended to the name (may be empty).
+ * @return 0 on success, -1 if an argument is NULL or the path does not fit.
+ */
+int build_path(char *buffer, size_t size, const char *dir, const char *name, const char *suffix);
 
 #endif // !IO_UTILS_H

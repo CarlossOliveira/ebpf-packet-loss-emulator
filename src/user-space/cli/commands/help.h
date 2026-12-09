@@ -1,11 +1,13 @@
 #ifndef HELP_H
 #define HELP_H
 
+#include "app_context.h"
+
 #define HELP_COMMAND "help"
 
-#include "commands.h"
+#include "app_context.h"
+#include "io_utils.h"
 
-// Help message definition for easy maintenance and readability
 #define HELP_MESSAGE                                                                                                   \
 	BOLD "NAME\n" RESET "    ebpf-packet-loss-emulator - Interactive eBPF packet loss emulation framework\n"       \
 	     "\n" BOLD "SYNOPSIS\n" RESET "    ebpf-packet-loss-emulator [OPTIONS]\n"                                  \
@@ -23,6 +25,7 @@
 	     "    config        Modify module configuration parameters.\n"                                             \
 	     "    stats         Display runtime statistics.\n"                                                         \
 	     "    set-default   Configure default values used by the load command.\n"                                  \
+	     "    exec          Run a shell command.\n"                                                                \
 	     "    clear         Clear the terminal screen.\n"                                                          \
 	     "    help          Display this help message.\n"                                                          \
 	     "    exit          Exit the application.\n"                                                               \
@@ -35,14 +38,17 @@
 	     "        stats --help\n"                                                                                  \
 	     "\n" BOLD "GETTING STARTED\n" RESET "    list\n"                                                          \
 	     "    load -m tc_bernoulli -i eth0\n"                                                                      \
-	     "    config loss_rate=10\n"                                                                               \
+	     "    config packet_loss_percentage=10\n"                                                                  \
 	     "    stats\n"                                                                                             \
 	     "\n" BOLD "SEE ALSO\n" RESET "    bpftool(8), tc(8), ip-link(8)\n"
 
 /**
  * @brief Handles the 'help' command, displaying a comprehensive help message with usage instructions and command
  * documentation.
+ *
+ * @param ctx A pointer to the application context containing the BPF and interface information.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void help_command(void);
+void help_command(app_context_t *ctx, char **args);
 
 #endif // !HELP_H

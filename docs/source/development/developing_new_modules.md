@@ -19,18 +19,25 @@ Every module must provide a valid eBPF program entry point and expose any runtim
 A minimal module implementation is shown below:
 
 ```c
-#include "globals.h"
+#include "bpf_maps.h"
+
+#include "helpers.bpf.h"
+
+char LICENSE[] SEC("license") = "GPL";
 
 char CONFIG_KEYS[][CONFIG_KEY_SIZE] SEC(".config_keys") = {
     {0},
 };
 
 SEC("classifier")
-int packet_handler(...)
+int packet_handler(struct __sk_buff *skb)
 {
     (...)
 }
 ```
+
+The program must be named `packet_handler`. Its type (`classifier` for TC, `xdp` for XDP) selects how the loader attaches it.
+Module names may only contain letters, digits, `_` and `-`.
 
 The framework relies on this structure to identify:
 
@@ -58,7 +65,7 @@ char CONFIG_KEYS[][CONFIG_KEY_SIZE] SEC(".config_keys") = {
 };
 ```
 
-Each entry represents a configuration parameter that becomes available through the framework's CLI.
+Each entry represents a configuration parameter that becomes available through the framework's CLI. A module can declare at most `MAX_CONFIG_ENTRIES` keys; the loader ignores the rest. Values must be non-negative integers.
 
 When a module is loaded, the loader automatically parses the configuration section and registers the available parameters.
 
@@ -78,14 +85,14 @@ These maps provide a standardised mechanism for configuration management and sta
 
 ```c
 struct {
-    __uint(type, BPF_MAP_TYPE_HASH);
-    __uint(max_entries, 3);
-    __type(key, __u8);
+    __uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
+    __uint(max_entries, STATS_ENTRIES);
+    __type(key, __u32);
     __type(value, __u64);
 } stats_map SEC(".maps");
 ```
 
-The statistics map is used to expose runtime metrics to the framework.
+The statistics map is used to expose runtime metrics to the framework. It is a per-CPU array, so concurrent packets never overwrite each other's updates; the `stats` command sums the values of all CPUs. Use `add_stat()` and `record_packet()` from `helpers.bpf.h` to update it.
 
 Typical metrics include:
 
@@ -103,7 +110,7 @@ Statistics collected through this map become available through the `stats` comma
 ```c
 struct {
     __uint(type, BPF_MAP_TYPE_HASH);
-    __uint(max_entries, MAX_CONFIG_ENTRIES);
+    __uint(max_entries, MAX_CONFIG_ENTRIES + 1);
     __type(key, char[CONFIG_KEY_SIZE]);
     __type(value, __u64);
 } config_map SEC(".maps");
@@ -111,7 +118,7 @@ struct {
 
 The configuration map provides a communication channel between user-space management components and kernel-space packet processing logic.
 
-Configuration values modified through the CLI are stored in this map and can be retrieved directly by the eBPF program during execution.
+Configuration values modified through the CLI are stored in this map and can be retrieved directly by the eBPF program during execution. The map compares all `CONFIG_KEY_SIZE` bytes of a key, so keys must be zero-padded; the loader and `get_config_value()` already do this.
 
 This mechanism enables runtime behaviour to be updated without interrupting packet processing.
 
@@ -131,10 +138,10 @@ src/
 After compilation, the resulting object file is placed in:
 
 ```text
-build/kernel-space/bpf/modules/
+build/src/kernel-space/bpf/modules/
 ```
 
-The loader automatically scans this directory during runtime and exposes all discovered modules through the `list` command.
+`make` builds the modules; the loader does not compile anything at startup. It scans this directory during runtime and exposes all discovered modules through the `list` command.
 
 No manual registration or loader modifications are required.
 

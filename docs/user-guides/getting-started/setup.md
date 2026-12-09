@@ -5,7 +5,7 @@
 Before installing the framework, ensure that your system satisfies the following requirements:
 
 - Linux operating system with eBPF support.
-- A kernel version compatible with the required eBPF features.
+- A kernel with BTF enabled (`/sys/kernel/btf/vmlinux` must exist). TC and XDP attachment through libbpf 1.0 or later is required; the dependency script installs libbpf and bpftool.
 - Sufficient privileges to install development packages and load eBPF programs.
 
 > [!WARNING]
@@ -29,7 +29,7 @@ The project provides an automated dependency installation script that installs t
 Using the installation script:
 
 ```bash
-sudo ./scripts/install_dependencies.sh install
+sudo ./scripts/dependency_manager.sh install
 ```
 
 Alternatively, dependencies can be installed through the project's Makefile:
@@ -48,7 +48,9 @@ Compile the framework and all eBPF modules:
 make all
 ```
 
-Compiled binaries and object files will be generated in the `build/` directory.
+Compiled binaries and object files will be generated in the `build/` directory. The loader does not compile modules at startup, so run `make` again after changing a `*.bpf.c` file.
+
+Run the unit tests with `make test`. The drop-rate tests load the modules into the kernel, so they need root: `make test-bpf`.
 
 <p>
   <a href="../../../README.md">

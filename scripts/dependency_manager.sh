@@ -5,18 +5,12 @@ set -eu
 VERBOSE=${VERBOSE:-0}
 [ "$VERBOSE" = "1" ] && set -x
 
-# ------------------------------------------------------------
-# System check
-# ------------------------------------------------------------
 [ "$(uname -s)" = "Linux" ] || {
     echo "[!] This project requires Linux."
     exit 1
 }
 
-# ------------------------------------------------------------
-# Paths
-# ------------------------------------------------------------
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd -P)
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 PROJECT_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
 
 INCLUDE_DIR="$PROJECT_ROOT/src/kernel-space/include"
@@ -28,22 +22,30 @@ LINUX_DIR="$TMP_DIR/linux-bpftool"
 
 DOC_VENV="$PROJECT_ROOT/.docs-venv"
 
-KERNEL_RELEASE=$(uname -r)
+# Source builds use fixed tags so a moving branch cannot change what runs as root.
+LIBBPF_REF=${LIBBPF_REF:-v1.6.0}
+BPFTOOL_REF=${BPFTOOL_REF:-v6.12}
+
+# Lists what this script installed from source, so uninstall removes only that.
+SOURCE_INSTALLS="$PROJECT_ROOT/build/.source-installs"
 
 SUDO=${SUDO:-sudo}
 
-# ------------------------------------------------------------
-# Helpers
-# ------------------------------------------------------------
 apt_install() {
     echo "[*] apt-get install: $*"
     $SUDO apt-get update
     $SUDO apt-get install -y "$@"
 }
 
-# ------------------------------------------------------------
-# Dependencies
-# ------------------------------------------------------------
+record_source_install() {
+    mkdir -p "$(dirname "$SOURCE_INSTALLS")"
+    echo "$1" >> "$SOURCE_INSTALLS"
+}
+
+was_installed_from_source() {
+    [ -f "$SOURCE_INSTALLS" ] && grep -qx "$1" "$SOURCE_INSTALLS"
+}
+
 install_deps() {
     echo "[*] Installing build dependencies..."
 
@@ -87,9 +89,6 @@ install_deps() {
     fi
 }
 
-# ------------------------------------------------------------
-# libbpf
-# ------------------------------------------------------------
 install_libbpf_from_packages() {
     if command -v apt-get >/dev/null 2>&1; then
         apt_install libbpf-dev
@@ -126,19 +125,17 @@ install_libbpf() {
     echo "[*] Building libbpf from source..."
 
     rm -rf "$LIBBPF_DIR"
-    git clone --depth=1 https://github.com/libbpf/libbpf.git "$LIBBPF_DIR"
+    git clone --depth=1 --branch "$LIBBPF_REF" https://github.com/libbpf/libbpf.git "$LIBBPF_DIR"
 
     make -C "$LIBBPF_DIR/src"
     $SUDO make -C "$LIBBPF_DIR/src" install
+    record_source_install libbpf
 
     if command -v ldconfig >/dev/null 2>&1; then
         $SUDO ldconfig
     fi
 }
 
-# ------------------------------------------------------------
-# bpftool
-# ------------------------------------------------------------
 bpftool_works() {
     [ -x "$1" ] || return 1
     [ -r /sys/kernel/btf/vmlinux ] || return 1
@@ -169,7 +166,6 @@ install_bpftool() {
         return
     fi
 
-    # Fedora shortcut (IMPORTANT FIX)
     if command -v dnf >/dev/null 2>&1; then
         $SUDO dnf install -y bpftool
         return
@@ -178,15 +174,13 @@ install_bpftool() {
     echo "[*] Falling back to kernel build..."
 
     rm -rf "$LINUX_DIR"
-    git clone --depth=1 https://github.com/torvalds/linux.git "$LINUX_DIR"
+    git clone --depth=1 --branch "$BPFTOOL_REF" https://github.com/torvalds/linux.git "$LINUX_DIR"
 
     make -C "$LINUX_DIR/tools/bpf/bpftool"
     $SUDO make -C "$LINUX_DIR/tools/bpf/bpftool" install
+    record_source_install bpftool
 }
 
-# ------------------------------------------------------------
-# vmlinux.h
-# ------------------------------------------------------------
 generate_vmlinux_h() {
     echo "[*] Generating vmlinux.h..."
 
@@ -209,9 +203,6 @@ generate_vmlinux_h() {
     echo "[+] Generated $VMLINUX_H"
 }
 
-# ------------------------------------------------------------
-# Docs
-# ------------------------------------------------------------
 install_documentation_dependencies() {
     echo "[*] Installing documentation dependencies..."
 
@@ -242,9 +233,6 @@ install_documentation_dependencies() {
     fi
 }
 
-# ------------------------------------------------------------
-# Docs build
-# ------------------------------------------------------------
 build_docs() {
     echo "[*] Building docs..."
 
@@ -259,9 +247,6 @@ build_docs() {
     echo "[+] Docs built"
 }
 
-# ------------------------------------------------------------
-# UNINSTALL (SAFE + FEDORA COMPATIBLE)
-# ------------------------------------------------------------
 uninstall() {
     echo "[*] Uninstalling project artifacts..."
 
@@ -269,20 +254,26 @@ uninstall() {
     rm -rf "$LIBBPF_DIR" "$LINUX_DIR"
     rm -rf "$DOC_VENV"
 
-    # Only remove local manual installs
-    for f in \
-        /usr/local/bin/bpftool \
-        /usr/local/sbin/bpftool \
-        /usr/local/lib/libbpf.* \
-        /usr/local/lib64/libbpf.* \
-        /usr/local/lib/pkgconfig/libbpf.pc \
-        /usr/local/include/bpf
-    do
-        if [ -e "$f" ]; then
-            echo "[*] Removing $f"
-            $SUDO rm -rf "$f"
+    remove_system_file() {
+        if [ -e "$1" ]; then
+            echo "[*] Removing $1"
+            $SUDO rm -rf "$1"
         fi
-    done
+    }
+
+    if was_installed_from_source bpftool; then
+        remove_system_file /usr/local/bin/bpftool
+        remove_system_file /usr/local/sbin/bpftool
+    fi
+
+    if was_installed_from_source libbpf; then
+        for f in /usr/local/lib/libbpf.* /usr/local/lib64/libbpf.* \
+            /usr/local/lib/pkgconfig/libbpf.pc /usr/local/include/bpf; do
+            remove_system_file "$f"
+        done
+    fi
+
+    rm -f "$SOURCE_INSTALLS"
 
     if command -v ldconfig >/dev/null 2>&1; then
         $SUDO ldconfig
@@ -291,9 +282,6 @@ uninstall() {
     echo "[+] Uninstall complete"
 }
 
-# ------------------------------------------------------------
-# CLI
-# ------------------------------------------------------------
 case "${1:-}" in
     install)
         install_deps

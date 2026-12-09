@@ -1,6 +1,8 @@
 #ifndef EXEC_H
 #define EXEC_H
 
+#include "app_context.h"
+
 #define EXEC_COMMAND "exec"
 
 #define EXEC_HELP_MESSAGE                                                                                              \
@@ -35,8 +37,9 @@
 /**
  * @brief Handles the 'exec' command, executing a shell command from within the CLI.
  *
- * @param input An array of strings representing the command-line arguments.
+ * @param ctx A pointer to the application context containing the BPF and interface information.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void exec_command(char **input);
+void exec_command(app_context_t *ctx, char **args);
 
 #endif // !EXEC_H

@@ -2,7 +2,6 @@
 
 #include <errno.h>
 #include <stdarg.h>
-#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -18,8 +17,6 @@ void print(const char *code, const char *msg, ...)
 			color = YELLOW;
 		else if (strcmp(code, ERROR) == 0)
 			color = RED;
-		else if (strcmp(code, CAUTION) == 0)
-			color = BLUE;
 		else if (strcmp(code, SUCCESS) == 0)
 			color = GREEN;
 	}
@@ -38,29 +35,6 @@ void print(const char *code, const char *msg, ...)
 		printf(" (%s)", strerror(errno));
 	printf("\n");
 	errno = 0;
-}
-
-void wait_for_char(char expected_char, atomic_bool *active)
-{
-	while (1) {
-		errno = 0;
-		int c = getchar();
-
-		if (c == expected_char)
-			return;
-
-		if (c == EOF) {
-			if (errno == EINTR && atomic_load(active)) {
-				clearerr(stdin);
-				continue;
-			}
-			if (!atomic_load(active))
-				return;
-
-			clearerr(stdin);
-			continue;
-		}
-	}
 }
 
 int make_path(const char *path)
@@ -91,6 +65,17 @@ int make_path(const char *path)
 	}
 
 	if (mkdir(tmp_path, 0755) != 0 && errno != EEXIST)
+		return -1;
+
+	return 0;
+}
+
+int build_path(char *buffer, size_t size, const char *dir, const char *name, const char *suffix)
+{
+	if (!buffer || !dir || !name || !suffix)
+		return -1;
+
+	if (snprintf(buffer, size, "%s/%s%s", dir, name, suffix) >= (int)size)
 		return -1;
 
 	return 0;

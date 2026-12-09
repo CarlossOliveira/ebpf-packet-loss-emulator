@@ -2,79 +2,76 @@
 
 # eBPF Packet Loss Emulator
 
-[![CI](https://github.com/CarlossOliveira/ebpf-packet-loss-emulator/actions/workflows/CI.yml/badge.svg)](https://github.com/CarlossOliveira/ebpf-packet-loss-emulator/actions/workflows/CI.yml)
-[![CodeQL](https://github.com/CarlossOliveira/ebpf-packet-loss-emulator/actions/workflows/github-code-scanning/codeql/badge.svg)](https://github.com/CarlossOliveira/ebpf-packet-loss-emulator/actions/workflows/github-code-scanning/codeql)
+An extensible network impairment framework that emulates packet loss inside the Linux kernel with eBPF, using a user-space loader and dynamically loadable TC and XDP modules.
 
 ---
 
-## Project Overview
+## Architecture
 
-**ebpf-packet-loss-emulator** is an extensible network impairment framework built upon the Extended Berkeley Packet Filter (eBPF) technology. The project has been developed to emulate packet loss under controlled and configurable conditions, enabling the evaluation, validation, and performance analysis of applications and network protocols operating in adverse communication environments.
+The loader discovers, loads, configures and attaches eBPF modules. Each module runs in the kernel and applies packet loss according to its model and runtime parameters. Dependencies only point down.
 
-Traditional packet loss emulation mechanisms often rely on user-space packet interception or traffic shaping utilities, which may introduce additional latency, context-switching overhead, and limited visibility into low-level packet processing operations. By leveraging eBPF, packet loss decisions can be performed directly within the Linux kernel networking stack, allowing packet processing to occur closer to the actual data path while maintaining low overhead and high flexibility.
+```mermaid
+flowchart TD
+    main["main"] --> cli["cli (command table)"]
+    main --> lifecycle["lifecycle (setup, cleanup)"]
+    cli --> commands["cli/commands"]
+    commands --> core["core (bpf_manager, parsing, configuration, reporting)"]
+    lifecycle --> core
+    core --> utils["utils (io, string, elf, time)"]
+    core -. "BPF maps" .-> kernel["kernel-space modules (tc_bernoulli, xdp_bernoulli)"]
+```
 
-The framework consists of a custom user-space loader implemented in C and a collection of dynamically loadable eBPF modules. The loader is responsible for discovering, loading, configuring, and attaching eBPF programs to user-selected hook points within the Linux networking subsystem. Once attached, the selected eBPF module operates entirely within kernel space and applies packet loss according to the implemented impairment model and runtime configuration parameters.
-
-The current implementation provides support for both Traffic Control (TC) and eXpress Data Path (XDP) attachment mechanisms, enabling packet loss emulation at different stages of packet processing. This allows users to evaluate how attachment location influences performance characteristics, packet visibility, and overall system behaviour.
-
-Beyond packet loss emulation, the framework has been designed with extensibility as a primary architectural objective. New impairment models, traffic manipulation algorithms, and packet processing strategies can be incorporated through additional eBPF modules without requiring modifications to the core loader infrastructure.
-
----
-
-## Project Objectives
-
-The primary objective of this project was to design and implement a flexible and extensible packet loss emulation framework capable of operating directly within the Linux kernel networking stack through eBPF.
-
-In addition to the implementation of the emulator itself, the project served as a practical exploration of modern Linux networking technologies, kernel extensibility mechanisms, and systems programming methodologies.
-
-The project was developed with the following goals:
-
-- Explore the eBPF ecosystem and its integration with the Linux networking stack;
-- Understand the architectural differences between TC and XDP execution contexts;
-- Develop a reusable and extensible eBPF loading infrastructure;
-- Investigate packet processing behaviour at different stages of the networking pipeline;
-- Apply modern software engineering practices to a systems programming project;
-- Gain practical experience with ELF loading, kernel-user communication, and BPF maps;
-- Develop proficiency in C programming and commonly used user-space tooling;
-- Design and maintain automated CI/CD workflows for building and validating the project;
-- Create a foundation for future experimentation with advanced network impairment models.
-
-Ultimately, the project aims not only to provide a functional packet loss emulator, but also to serve as a learning platform for understanding the technologies and methodologies involved in contemporary Linux systems development.
+`make check-layers` enforces this order. More detail: [architecture overview](docs/source/architecture/architecture_overview.md) and [module development](docs/source/development/developing_new_modules.md).
 
 ---
 
-## Features
+## Requirements
 
-- Packet loss emulation directly within the Linux kernel using eBPF;
-- Support for both Traffic Control (TC) and eXpress Data Path (XDP) execution contexts;
-- Dynamic loading and unloading of eBPF modules at runtime;
-- Runtime module configuration through BPF maps;
-- Automatic module discovery and management;
-- Support for multiple attachment points and execution modes;
-- Runtime statistics collection and monitoring;
-- Interactive command-line management interface;
-- Extensible plug-in architecture for custom impairment models;
-- Automated build, testing, and documentation workflows.
+- Linux with BTF (`/sys/kernel/btf/vmlinux`), run as root.
+- clang, gcc, make, libbpf 1.0 or later, libelf, zlib and readline.
+- `scripts/dependency_manager.sh install` installs everything on apt, dnf, yum and apk systems.
 
 ---
 
-## Documentation
+## Configuration
 
-The project documentation is organised into several documents covering installation, usage, architecture, and framework extensibility.
+The program has no configuration file. Choose the module, interface and attachment point with the `load` command or with `set-default`; set module parameters with `config`. See the [usage guide](docs/user-guides/getting-started/usage.md).
 
-| Document                | Description                                                                    |
-| ----------------------- | ------------------------------------------------------------------------------ |
-| `installation.md`       | Installation, dependency management, and build instructions.                   |
-| `usage.md`              | Command-line interface, module loading, configuration, and runtime management. |
-| `architecture.md`       | Framework architecture, loader design, and internal components.                |
-| `networking-stack.md`   | Linux networking stack overview and supported attachment points.               |
-| `available-modules.md`  | Description of the currently implemented packet loss modules.                  |
-| `module-development.md` | Guidelines for developing and integrating new eBPF modules.                    |
-| `conclusion.md`         | Project summary, outcomes, and future work.                                    |
+---
 
-### API Reference
+## Deploy
 
-The complete API reference is available [here](https://carlossoliveira.github.io/ebpf-packet-loss-emulator/source/api/).
+```bash
+sudo make install
+make
+sudo ./build/src/bin/ebpf-packet-loss-emulator
+```
+
+Run the commands from a script with `--run "load -m tc_bernoulli -i eth0; exec sleep 30; exit;"` and save the output with `--dump <file>`.
+
+---
+
+## Operation
+
+- `stats` prints the counters and appends them to `logs/packet_loss_emulator.log` as JSON.
+- `make test` runs the unit tests; `make test-bpf` (needs root) checks the drop rate of each module.
+- `make format` formats the code; the CI also runs clang-tidy, cppcheck and `make check-layers`.
+- Cleanup of the installed tools: see the [cleanup guide](docs/user-guides/getting-started/cleanup.md).
+
+---
+
+## Troubleshooting
+
+- `Failed to load eBPF object file`: run `make` first; the loader only loads modules that are already built.
+- `Failed to attach`: check the interface name and, for XDP, the attachment mode (`generic` works on any interface).
+
+---
+
+## Known limits
+
+- Only the Bernoulli loss model exists; other models need a new module.
+- The `clsact` qdisc stays on the interface after `unload`, because other tools may share it.
+- The API reference is [here](https://carlossoliveira.github.io/ebpf-packet-loss-emulator/source/api/).
 
 <p>
   <a href="docs/user-guides/getting-started/setup.md">

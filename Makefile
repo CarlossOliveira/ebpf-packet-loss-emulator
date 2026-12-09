@@ -22,6 +22,12 @@ PKG_CONFIG_PATH := /usr/local/lib/pkgconfig:/usr/local/lib64/pkgconfig$(if $(PKG
 export PKG_CONFIG_PATH
 
 DEPS_SCRIPT := $(ROOT)/scripts/dependency_manager.sh
+LAYERS_SCRIPT := $(ROOT)/scripts/check_layers.sh
+
+TESTS := $(ROOT)/tests
+BUILD_TESTS := $(BUILD)/tests
+UNIT_TESTS := test_string_utils test_parsing test_io_utils test_configuration
+UNIT_LIB_OBJS := $(addprefix $(OBJ_DIR)/, core/parsing.o core/configuration.o utils/string_utils.o utils/io_utils.o utils/elf_utils.o)
 
 LIBBPF_CFLAGS := $(shell pkg-config --cflags libbpf 2>/dev/null)
 LIBBPF_LIBS := $(shell pkg-config --libs libbpf 2>/dev/null)
@@ -37,14 +43,14 @@ USER_INCLUDES := \
 	-I$(USERSPACE)/include \
 	-I$(USERSPACE)/utils \
 	-I$(USERSPACE)/core \
+	-I$(USERSPACE)/lifecycle \
 	-I$(USERSPACE)/cli \
 	-I$(USERSPACE)/cli/commands
 
 BPF_INCLUDES := \
 	-I$(SRC)/shared/include \
 	-I$(KERNELSPACE)/bpf \
-	-I$(KERNELSPACE)/include \
-	-I$(KERNELSPACE)/bpf/utils
+	-I$(KERNELSPACE)/include
 
 APP_FLAGS := \
 	-Wall \
@@ -89,8 +95,6 @@ LDFLAGS := \
 
 LDLIBS := $(LIBBPF_LIBS) -lelf -lz -lreadline
 
-# ---------------- RULES ----------------
-
 all: build
 
 build: app bpf
@@ -115,13 +119,26 @@ $(BPF_OBJ_DIR)/%.bpf.o: $(KERNELSPACE)/bpf/modules/%.bpf.c
 	@mkdir -p $(@D)
 	$(BPF_CC) $(BPF_CFLAGS) $(DEFS) -DBPF -c $< -o $@
 
+$(BUILD_TESTS)/%: $(TESTS)/%.c $(UNIT_LIB_OBJS)
+	@mkdir -p $(@D)
+	$(CC) $(CFLAGS) $(DEFS) -I$(TESTS) $^ -o $@ $(LDFLAGS) $(LDLIBS)
+
+test: bpf $(addprefix $(BUILD_TESTS)/, $(UNIT_TESTS))
+	@for t in $(UNIT_TESTS); do echo "Running $$t"; $(BUILD_TESTS)/$$t || exit 1; done
+	@echo "All unit tests passed."
+
+test-bpf: bpf $(BUILD_TESTS)/test_bpf_drop
+	$(if $(filter 0,$(shell id -u)),,sudo )$(BUILD_TESTS)/test_bpf_drop
+	@echo "BPF drop-rate tests passed."
+
+check-layers:
+	@sh $(LAYERS_SCRIPT)
+
 docs:
 	@echo "Generating documentation..."
 	@chmod +x $(DEPS_SCRIPT)
 	$(DEPS_SCRIPT) $@
 	@echo "Documentation generated successfully."
-
-# ---------------- CLEAN ----------------
 
 clean: clean-build clean-docs
 	@echo "Cleaning project..."
@@ -142,8 +159,6 @@ clean-build:
 	rm -rf $(BUILD_SRC)
 	@echo "Build artifacts cleaned successfully."
 
-# ---------------- OTHER ----------------
-
 install uninstall:
 	@echo "$@ing dependencies..."
 	@chmod +x $(DEPS_SCRIPT)
@@ -153,7 +168,7 @@ install uninstall:
 format:
 	@echo "Formatting code..."
 	command -v clang-format >/dev/null || exit 1
-	find $(SRC) -type f \( -name "*.c" -o -name "*.h" \) ! -name "vmlinux.h" -exec clang-format -i {} \;
+	find $(SRC) $(TESTS) -type f \( -name "*.c" -o -name "*.h" \) ! -name "vmlinux.h" -exec clang-format -i {} \;
 	@echo "Code formatted successfully."
 
 compile-commands:
@@ -161,4 +176,4 @@ compile-commands:
 
 -include $(APP_OBJS:.o=.d)
 
-.PHONY: all build app bpf docs install uninstall clean clean-docs clean-build format compile-commands
+.PHONY: all build app bpf test test-bpf check-layers docs install uninstall clean clean-docs clean-build format compile-commands

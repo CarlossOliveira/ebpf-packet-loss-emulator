@@ -1,7 +1,7 @@
 #ifndef UNLOAD_H
 #define UNLOAD_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define UNLOAD_MODULE_COMMAND "unload"
 
@@ -31,8 +31,8 @@
  * @brief Handles the 'unload' command, detaching and unloading the active eBPF module.
  *
  * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param input An array of strings representing the command-line arguments.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void unload_module_command(app_context_t *ctx, char **input);
+void unload_module_command(app_context_t *ctx, char **args);
 
 #endif // !UNLOAD_H

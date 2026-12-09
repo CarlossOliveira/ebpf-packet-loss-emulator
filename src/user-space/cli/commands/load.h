@@ -1,7 +1,7 @@
 #ifndef LOAD_H
 #define LOAD_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define LOAD_MODULE_COMMAND "load"
 
@@ -70,8 +70,8 @@
  * @brief Handles the 'load' command, loading and attaching an eBPF module based on user input.
  *
  * @param ctx A pointer to the application context containing the BPF and interface information.
- * @param input An array of strings representing the command-line arguments.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void load_module_command(app_context_t *ctx, char **input);
+void load_module_command(app_context_t *ctx, char **args);
 
 #endif // !LOAD_H

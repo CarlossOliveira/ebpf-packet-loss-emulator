@@ -1,7 +1,7 @@
 #ifndef EXIT_H
 #define EXIT_H
 
-#include "globals.h"
+#include "app_context.h"
 
 #define EXIT_COMMAND "exit"
 
@@ -28,8 +28,9 @@
 /**
  * @brief Handles the 'exit' command, terminating the CLI session and exiting the application.
  *
- * @param input An array of strings representing the command-line arguments.
+ * @param ctx A pointer to the application context containing the BPF and interface information.
+ * @param args The NULL-terminated array of command arguments, starting with the command name.
  */
-void exit_command(char **input);
+void exit_command(app_context_t *ctx, char **args);
 
 #endif // !EXIT_H

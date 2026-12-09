@@ -23,6 +23,7 @@ nav:
   - Project Overview: README.md
   - Getting Started:
       - Installation: user-guides/getting-started/setup.md
+      - Usage: user-guides/getting-started/usage.md
       - Cleanup: user-guides/getting-started/cleanup.md
   - Architecture:
       - Overview: source/architecture/architecture_overview.md

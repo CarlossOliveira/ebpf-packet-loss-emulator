@@ -1,10 +1,9 @@
 #include "help.h"
 
-#include "io_utils.h"
-
-#include <stddef.h>
-
-void help_command(void)
+void help_command(app_context_t *ctx, char **args)
 {
+	(void)ctx;
+	(void)args;
+
 	print(NULL, HELP_MESSAGE);
 }

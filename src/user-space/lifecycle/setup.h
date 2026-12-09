@@ -1,7 +1,7 @@
 #ifndef SETUP_H
 #define SETUP_H
 
-#include "globals.h"
+#include "app_context.h"
 
 /**
  * @brief Initializes the application context, including setting up the BPF and interface contexts.

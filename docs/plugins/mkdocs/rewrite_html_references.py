@@ -1,6 +1,10 @@
 import re
-from pathlib import PurePosixPath, Path
-from mkdocs.structure.files import File
+from pathlib import Path, PurePosixPath
+from typing import Any, Optional
+
+from mkdocs.config.defaults import MkDocsConfig
+from mkdocs.structure.files import File, Files
+from mkdocs.structure.pages import Page
 
 '''
 Mkdocs Plugin: Rewrite HTML references
@@ -8,7 +12,7 @@ Mkdocs Plugin: Rewrite HTML references
 Searches for <a href="..."> and <img src="..."> in the markdown and rewrites them to be relative to the page's output location.
 '''
 
-def on_page_markdown(markdown, page, config, files, **kwargs):
+def on_page_markdown(markdown: str, page: Page, config: MkDocsConfig, files: Files, **kwargs: Any) -> str:
 
     current_dir = PurePosixPath(page.file.src_path).parent
     current_url_dir = PurePosixPath(page.file.dest_uri).parent
@@ -16,7 +20,7 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
     href_pattern = r"""(<a\s[^>]*href=)(["'])([^"']+)(["'])"""
     img_pattern  = r"""(<img\s[^>]*src=)(["'])([^"']+)(["'])"""
 
-    def resolve_href(href):
+    def resolve_href(href: str) -> Optional[str]:
         if href.startswith(("http://", "https://", "#", "mailto:", "/")):
             return None
 
@@ -48,7 +52,7 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         relative = _relative_url(current_url_dir, dst_url_dir)
         return relative + fragment
 
-    def resolve_img(src):
+    def resolve_img(src: str) -> Optional[str]:
         if src.startswith(("http://", "https://", "/", "data:")):
             return None
         if not src.lower().endswith(".svg"):
@@ -75,14 +79,14 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
 
         return src_abs.name
 
-    def href_replacer(match):
+    def href_replacer(match: re.Match[str]) -> str:
         prefix, q_open, href, q_close = match.groups()
         new_url = resolve_href(href)
         if new_url is None:
             return match.group(0)
         return f"{prefix}{q_open}{new_url}{q_close}"
 
-    def img_replacer(match):
+    def img_replacer(match: re.Match[str]) -> str:
         prefix, q_open, src, q_close = match.groups()
         new_src = resolve_img(src)
         if new_src is None:
@@ -113,8 +117,8 @@ def _relative_url(src_dir: PurePosixPath, dst_dir: PurePosixPath) -> str:
     return "/".join(rel_parts) if rel_parts else "."
 
 
-def _normalize_path(path) -> PurePosixPath:
-    parts = []
+def _normalize_path(path: PurePosixPath) -> PurePosixPath:
+    parts: list[str] = []
     for part in PurePosixPath(path).parts:
         if part == "..":
             if parts and parts[-1] not in ("", ".."):

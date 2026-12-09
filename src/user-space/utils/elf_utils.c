@@ -8,7 +8,7 @@
 #include <string.h>
 #include <unistd.h>
 
-int open_elf_file(const char *filename)
+static int open_elf_file(const char *filename)
 {
 	if (elf_version(EV_CURRENT) == EV_NONE) {
 #ifdef DEBUG
@@ -31,7 +31,7 @@ int open_elf_file(const char *filename)
 	return elf_fd;
 }
 
-int close_elf_file(int elf_fd)
+static int close_elf_file(int elf_fd)
 {
 	if (elf_fd < 0)
 		return -1;
@@ -39,7 +39,7 @@ int close_elf_file(int elf_fd)
 	return close(elf_fd);
 }
 
-Elf *get_elf_handle(int elf_fd, Elf_Cmd cmd)
+static Elf *get_elf_handle(int elf_fd, Elf_Cmd cmd)
 {
 	if (elf_fd < 0)
 		return NULL;
@@ -54,7 +54,7 @@ Elf *get_elf_handle(int elf_fd, Elf_Cmd cmd)
 	return elf;
 }
 
-int close_elf_handle(Elf *elf)
+static int close_elf_handle(Elf *elf)
 {
 	if (!elf)
 		return -1;
@@ -122,17 +122,6 @@ static Elf_Data *get_elf_section_data(Elf_Scn *scn)
 		return NULL;
 	}
 	return data;
-}
-
-bool elf_has_section(int elf_fd, const char *section_name)
-{
-	Elf *elf = get_elf_handle(elf_fd, ELF_C_READ);
-	if (!elf)
-		return false;
-
-	bool found = goto_elf_section(elf, section_name) != NULL;
-	close_elf_handle(elf);
-	return found;
 }
 
 void *read_elf_section(const char *filename, const char *section_name, size_t *section_size)
