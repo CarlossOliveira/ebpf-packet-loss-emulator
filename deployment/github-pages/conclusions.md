@@ -47,7 +47,7 @@ As eBPF continues to play an increasingly important role in networking, observab
 
 This project is licensed under the GPL-3.0 License.
 
-See the [LICENSE](../LICENSE) file for additional details.
+See the [LICENSE](../../LICENSE) file for additional details.
 
 <p>
   <a href="source/development/developing_new_modules.md">

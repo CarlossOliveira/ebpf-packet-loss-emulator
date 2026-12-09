@@ -5,7 +5,7 @@
 Delete all generated binaries, object files, and intermediate build artifacts:
 
 ```bash
-make clean
+make -C app clean
 ```
 
 ---
@@ -17,13 +17,13 @@ To remove all packages installed by the dependency manager:
 Using the installation script:
 
 ```bash
-sudo ./scripts/install_dependencies.sh uninstall
+sudo ./app/tooling/scripts/dependency_manager.sh uninstall
 ```
 
 Alternatively:
 
 ```bash
-sudo make uninstall
+sudo make -C app uninstall
 ```
 
 This operation restores the source tree to a clean state without modifying the project source files.

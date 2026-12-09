@@ -6,6 +6,13 @@ docs_dir: .
 site_dir: build
 use_directory_urls: true
 
+# docs_dir is this folder, so the build files would be published as pages.
+exclude_docs: |
+  Doxyfile
+  mkdocs.yml
+  plugins/
+  requirements.txt
+
 plugins:
   - search
   - mermaid2

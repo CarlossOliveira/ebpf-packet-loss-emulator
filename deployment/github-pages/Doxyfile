@@ -1,11 +1,11 @@
 PROJECT_NAME = "ebpf-packet-loss-emulator"
 
-INPUT = src
+INPUT = app/services app/shared
 RECURSIVE = YES
 
 FILE_PATTERNS = *.c *.h
 
-EXCLUDE += src/kernel-space/include/vmlinux.h
+EXCLUDE_PATTERNS += */vmlinux.h */tests/*
 
 # -----------------------------------------------------------------------------
 # Documentation extraction
@@ -31,23 +31,23 @@ WARN_AS_ERROR = YES
 GENERATE_HTML = YES
 GENERATE_LATEX = NO
 
-HTML_OUTPUT = docs/source/api
+HTML_OUTPUT = deployment/github-pages/source/api
 
 FULL_SIDEBAR = YES
 HTML_DYNAMIC_SECTIONS = YES
 GENERATE_TREEVIEW = YES
 
-HTML_HEADER = docs/assets/doxygen/header.html
+HTML_HEADER = deployment/github-pages/assets/doxygen/header.html
 
 HTML_EXTRA_FILES = \
-    docs/assets/doxygen/extensions/doxygen-awesome-darkmode-toggle.js \
-    docs/assets/doxygen/extensions/doxygen-awesome-paragraph-link.js \
-    docs/assets/doxygen/extensions/doxygen-awesome-interactive-toc.js
+    deployment/github-pages/assets/doxygen/extensions/doxygen-awesome-darkmode-toggle.js \
+    deployment/github-pages/assets/doxygen/extensions/doxygen-awesome-paragraph-link.js \
+    deployment/github-pages/assets/doxygen/extensions/doxygen-awesome-interactive-toc.js
 
 HTML_EXTRA_STYLESHEET = \
-    docs/assets/doxygen/theme/doxygen-awesome.css \
-    docs/assets/doxygen/theme/doxygen-awesome-sidebar-only.css \
-    docs/assets/doxygen/theme/doxygen-awesome-sidebar-only-darkmode-toggle.css
+    deployment/github-pages/assets/doxygen/theme/doxygen-awesome.css \
+    deployment/github-pages/assets/doxygen/theme/doxygen-awesome-sidebar-only.css \
+    deployment/github-pages/assets/doxygen/theme/doxygen-awesome-sidebar-only-darkmode-toggle.css
 
 # -----------------------------------------------------------------------------
 # Source code navigation

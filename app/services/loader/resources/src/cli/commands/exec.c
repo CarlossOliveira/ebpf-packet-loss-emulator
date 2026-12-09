@@ -25,7 +25,7 @@ void exec_command(app_context_t *ctx, char **args)
 	}
 
 	// ponytail: runs through the shell by design; the user is already root in this CLI.
-	int ret = system(buffer);
+	int ret = system(buffer); // NOLINT(bugprone-command-processor,cert-env33-c)
 	if (ret == -1)
 		print(ERROR, "Failed to execute command: %s", strerror(errno));
 	else if (WIFEXITED(ret) && WEXITSTATUS(ret) != 0)

@@ -129,16 +129,15 @@ This mechanism enables runtime behaviour to be updated without interrupting pack
 Any source file following the `*.bpf.c` naming convention and placed within the module directory is automatically compiled into an ELF object during the build process.
 
 ```text
-src/
-└── kernel-space/
-    └── bpf/
-        └── modules/
+app/services/bpf-modules/resources/src/
+└── bpf/
+    └── modules/
 ```
 
 After compilation, the resulting object file is placed in:
 
 ```text
-build/src/kernel-space/bpf/modules/
+app/build/bpf-modules/
 ```
 
 `make` builds the modules; the loader does not compile anything at startup. It scans this directory during runtime and exposes all discovered modules through the `list` command.

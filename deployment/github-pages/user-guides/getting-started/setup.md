@@ -29,13 +29,13 @@ The project provides an automated dependency installation script that installs t
 Using the installation script:
 
 ```bash
-sudo ./scripts/dependency_manager.sh install
+sudo ./app/tooling/scripts/dependency_manager.sh install
 ```
 
 Alternatively, dependencies can be installed through the project's Makefile:
 
 ```bash
-sudo make install
+sudo make -C app install
 ```
 
 ---
@@ -45,15 +45,15 @@ sudo make install
 Compile the framework and all eBPF modules:
 
 ```bash
-make all
+make -C app all
 ```
 
-Compiled binaries and object files will be generated in the `build/` directory. The loader does not compile modules at startup, so run `make` again after changing a `*.bpf.c` file.
+Compiled binaries and object files will be generated in the `app/build/` directory. The loader does not compile modules at startup, so run `make` again after changing a `*.bpf.c` file.
 
-Run the unit tests with `make test`. The drop-rate tests load the modules into the kernel, so they need root: `make test-bpf`.
+Run the unit tests with `make -C app test`. The drop-rate tests load the modules into the kernel, so they need root: `make -C app test-bpf`.
 
 <p>
-  <a href="../../../README.md">
+  <a href="../../../../README.md">
     <img src="../../assets/images/buttons/prev_home.svg" align="left">
   </a>
   <a href="usage.md">

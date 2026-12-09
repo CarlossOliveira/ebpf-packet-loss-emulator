@@ -2,7 +2,7 @@ from pathlib import Path
 from mkdocs_gen_files import open as mkdocs_open
 
 
-PROJECT_ROOT: Path = Path(__file__).resolve().parents[3]
+PROJECT_ROOT: Path = Path(__file__).resolve().parents[4]
 
 # LICENSE
 license_file: Path = PROJECT_ROOT / "LICENSE"
@@ -23,13 +23,14 @@ with readme_file.open(encoding="utf-8") as f:
 with mkdocs_open("README.md", "w") as fd:
     content = (
         readme
-        .replace('<img src="docs/', '<img src="')
-        .replace('href="docs/', 'href="')
+        .replace('<img src="deployment/github-pages/', '<img src="')
+        .replace('href="deployment/github-pages/', 'href="')
+        .replace('](deployment/github-pages/', '](')
     )
     fd.write(content)
 
 # conclusions.md
-conclusions_file: Path = PROJECT_ROOT / "docs" / "conclusions.md"
+conclusions_file: Path = PROJECT_ROOT / "deployment" / "github-pages" / "conclusions.md"
 
 with conclusions_file.open(encoding="utf-8") as f:
     conclusions: str = f.read()
@@ -37,8 +38,7 @@ with conclusions_file.open(encoding="utf-8") as f:
 with mkdocs_open("conclusions.md", "w") as fd:
     content = (
         conclusions
-        .replace('<img src="docs/', '<img src="')
-        .replace('../LICENSE', 'LICENSE.md')
+        .replace('../../LICENSE', 'LICENSE.md')
         .replace('<img src="assets/images/buttons/', '<img src="../../assets/images/buttons/')
     )
     fd.write(content)

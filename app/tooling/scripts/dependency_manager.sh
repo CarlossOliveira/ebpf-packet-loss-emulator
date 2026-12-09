@@ -11,23 +11,24 @@ VERBOSE=${VERBOSE:-0}
 }
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
-PROJECT_ROOT=$(cd -- "$SCRIPT_DIR/.." && pwd -P)
+PROJECT_ROOT=$(cd -- "$SCRIPT_DIR/../../.." && pwd -P)
+DOCS_DIR="$PROJECT_ROOT/deployment/github-pages"
 
-INCLUDE_DIR="$PROJECT_ROOT/src/kernel-space/include"
+INCLUDE_DIR="$PROJECT_ROOT/app/services/bpf-modules/resources/src/include"
 VMLINUX_H="$INCLUDE_DIR/vmlinux.h"
 
 TMP_DIR="${TMPDIR:-/tmp}"
 LIBBPF_DIR="$TMP_DIR/libbpf"
 LINUX_DIR="$TMP_DIR/linux-bpftool"
 
-DOC_VENV="$PROJECT_ROOT/.docs-venv"
+DOC_VENV="$PROJECT_ROOT/app/.docs-venv"
 
 # Source builds use fixed tags so a moving branch cannot change what runs as root.
 LIBBPF_REF=${LIBBPF_REF:-v1.6.0}
 BPFTOOL_REF=${BPFTOOL_REF:-v6.12}
 
 # Lists what this script installed from source, so uninstall removes only that.
-SOURCE_INSTALLS="$PROJECT_ROOT/build/.source-installs"
+SOURCE_INSTALLS="$PROJECT_ROOT/app/.source-installs"
 
 SUDO=${SUDO:-sudo}
 
@@ -228,7 +229,7 @@ install_documentation_dependencies() {
     "$VENV_PY" -m pip install --upgrade pip
 
     if [ ! -f "$DOC_VENV/.deps_installed" ]; then
-        "$VENV_PY" -m pip install -r "$PROJECT_ROOT/docs/requirements.txt"
+        "$VENV_PY" -m pip install -r "$DOCS_DIR/requirements.txt"
         touch "$DOC_VENV/.deps_installed"
     fi
 }
@@ -236,13 +237,14 @@ install_documentation_dependencies() {
 build_docs() {
     echo "[*] Building docs..."
 
-    mkdir -p "$PROJECT_ROOT/docs/source/api"
+    mkdir -p "$DOCS_DIR/source/api"
 
-    doxygen "$PROJECT_ROOT/docs/Doxyfile"
+    # The Doxyfile paths are relative to the repository root.
+    (cd "$PROJECT_ROOT" && doxygen "$DOCS_DIR/Doxyfile")
 
     MKDOCS="$DOC_VENV/bin/mkdocs"
 
-    "$MKDOCS" build -f "docs/mkdocs.yml" -d "$PROJECT_ROOT/build/docs"
+    "$MKDOCS" build -f "$DOCS_DIR/mkdocs.yml" -d "$PROJECT_ROOT/app/build/docs"
 
     echo "[+] Docs built"
 }

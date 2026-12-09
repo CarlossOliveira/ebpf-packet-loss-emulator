@@ -151,10 +151,9 @@ This separation decouples framework operations from the CLI commands that invoke
 The kernel-space implementation contains the eBPF programs responsible for packet processing.
 
 ```text
-src/
-└── kernel-space/
-    └── bpf/
-        └── modules/
+app/services/bpf-modules/resources/src/
+└── bpf/
+    └── modules/
 ```
 
 Each module implements a specific packet impairment strategy and is compiled into an independent ELF object file.
@@ -201,7 +200,7 @@ This design completely decouples module implementation from the loading infrastr
 The framework automatically discovers all compiled eBPF modules available within the module directory:
 
 ```text
-build/src/kernel-space/bpf/modules/
+app/build/bpf-modules/
 ```
 
 Compiled module objects may be generated either through the project's Makefile or through the framework setup process. In both cases, the resulting ELF files are placed in the build directory and become available for discovery by the loader.
