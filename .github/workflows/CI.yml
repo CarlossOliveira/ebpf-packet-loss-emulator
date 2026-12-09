@@ -103,6 +103,7 @@ jobs:
             --suppress=syntaxError:src/user-space/core/setup.c \
             --suppress=syntaxError:src/user-space/core/bpf_manager.c \
             --suppress=syntaxError:src/user-space/core/configuration.c \
+            --suppress=syntaxError:src/kernel-space/include/vmlinux.h \
             --suppress=unusedFunction
 
 
