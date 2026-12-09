@@ -1,4 +1,4 @@
 # The owner reviews every change. The `main` ruleset requires code owner review, so every pull request needs the
-# owner's approval besides the three of the ruleset. The `protected-paths` push ruleset also blocks this file and
+# owner's approval besides the three of the ruleset. The `protected-files` push ruleset also blocks this file and
 # .github/rulesets/ for everyone but an admin.
 * @CarlossOliveira
