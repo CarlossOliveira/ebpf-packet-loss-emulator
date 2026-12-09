@@ -1,0 +1,273 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+    contents: read
+
+jobs:
+    # Reads automation.config.yml. Every other job needs it and is skipped when its switch, or the workflow's, is off.
+    config:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            enabled: ${{ steps.read.outputs.enabled }}
+            jobs: ${{ steps.read.outputs.jobs }}
+            timeouts: ${{ steps.read.outputs.timeouts }}
+            settings: ${{ steps.read.outputs.settings }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  sparse-checkout: |
+                      .github
+                      app/tooling
+            - uses: ./.github/actions/setup
+            - id: read
+              run: node app/tooling/scripts/automationConfig.mjs github ci >> "$GITHUB_OUTPUT"
+
+    # The only job that runs `make install`: it builds bpftool and generates vmlinux.h from the runner's kernel.
+    # ponytail: no cache for the bpftool build; cache it by BPFTOOL_REF and kernel version if this job gets slow.
+    build:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).build
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).build }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: make -C app install
+            - run: sudo apt-get install -y --no-install-recommends bear
+            - run: make -C app compile-commands
+            - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: build
+                  path: |
+                      app/build/
+                      app/services/bpf-modules/resources/src/include/vmlinux.h
+                  retention-days: 1
+
+    clangTidy:
+        needs: [config, build]
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).clangTidy
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).clangTidy }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-tidy libbpf-dev libelf-dev libreadline-dev
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: build
+                  path: app
+            - name: clang-tidy
+              env:
+                  CHECKS: ${{ join(fromJSON(needs.config.outputs.settings).clangTidy.checks, ',') }}
+              run: |
+                  find app/services/loader/resources/src -name "*.c" -print0 | \
+                      xargs -0 clang-tidy -p app/build --quiet --extra-arg=-std=gnu17 -header-filter='app/' \
+                          --warnings-as-errors='*' -checks="-*,$CHECKS"
+
+    cppcheck:
+        needs: [config, build]
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).cppcheck
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).cppcheck }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cppcheck libbpf-dev
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: build
+                  path: app
+            - name: cppcheck
+              env:
+                  SUPPRESS: ${{ join(fromJSON(needs.config.outputs.settings).cppcheck.suppress, ' ') }}
+              run: |
+                  set -f
+                  args=""
+                  for rule in $SUPPRESS; do
+                      args="$args --suppress=$rule"
+                  done
+                  # shellcheck disable=SC2086 # $args is a list of flags on purpose.
+                  cppcheck --project=app/build/compile_commands.json --std=c17 --enable=all --check-level=exhaustive \
+                      --error-exitcode=1 --inline-suppr --quiet $args
+
+    format:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).format
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).format }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends clang-format
+            - run: make -C app format-check
+
+    unitTests:
+        needs: [config, build]
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).unitTests
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).unitTests }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: |
+                  sudo apt-get update
+                  sudo apt-get install -y --no-install-recommends clang llvm gcc make pkg-config libbpf-dev libelf-dev zlib1g-dev libreadline-dev
+            # vmlinux.h comes with the artifact, so this job does not need bpftool.
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: build
+                  path: app
+            - run: make -C app check-layers
+            - run: make -C app test
+            - run: make -C app test-bpf
+
+    smoke:
+        needs: [config, build]
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).smoke
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).smoke }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libbpf-dev libreadline-dev iproute2
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: build
+                  path: app
+            # Artifacts do not keep the execute bit.
+            - run: chmod +x app/build/bin/ebpf-packet-loss-emulator
+            - run: sudo sh app/tooling/scripts/setup_test_environment.sh setup
+            - name: Load, configure and unload both modules
+              run: |
+                  sudo ./app/build/bin/ebpf-packet-loss-emulator \
+                      --run "list; load --module tc_bernoulli --interface br0 --attachment-point ingress; exec tc filter show dev br0 ingress; config packet_loss_percentage=100; stats; exec sleep 15; unload; load -m xdp_bernoulli -i br0 -a generic; exec sleep 15; exit;" \
+                      --dump ./logs/dump.txt
+                  cat ./logs/dump.txt
+            - name: Check the output
+              run: |
+                  for expected in \
+                      "Module 'tc_bernoulli' loaded successfully" \
+                      "Module 'xdp_bernoulli' loaded successfully" \
+                      "direct-action" \
+                      "Parameter 'packet_loss_percentage' updated to 100"
+                  do
+                      if ! grep -q "$expected" ./logs/dump.txt; then
+                          echo "::error::missing from the output: $expected"
+                          exit 1
+                      fi
+                  done
+            - if: always()
+              run: sudo sh app/tooling/scripts/setup_test_environment.sh cleanup
+
+    tooling:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).tooling
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).tooling }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: ./.github/actions/setup
+            - run: pnpm -C app test
+
+    # actionlint checks syntax, expressions, `needs` and shellcheck of the `run:` blocks. zizmor finds template injection,
+    # broad permissions and unpinned actions. shellcheck covers the hooks and scripts that actionlint does not see.
+    workflows:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).workflows
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).workflows }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            # Fixed version, checked against the release's checksum file.
+            - name: actionlint
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ACTIONLINT_VERSION: 1.7.12
+              run: |
+                  gh release download "v${ACTIONLINT_VERSION}" --repo rhysd/actionlint --dir /tmp/al \
+                      --pattern "actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" --pattern "actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+                  (cd /tmp/al && sha256sum --check --ignore-missing "actionlint_${ACTIONLINT_VERSION}_checksums.txt")
+                  tar -xzf "/tmp/al/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" -C /tmp/al
+                  /tmp/al/actionlint
+            - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+              with:
+                  inputs: .github
+                  config: .github/zizmor.yml
+                  advanced-security: false
+            # ponytail: the runner image's shellcheck, with no fixed version; a new upstream warning can turn this job red.
+            - name: shellcheck
+              run: shellcheck .githooks/commit-msg app/tooling/scripts/*.sh
+
+    secrets:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).secrets
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).secrets }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            # The CLI and not gitleaks-action, which needs a paid licence in organisation repositories.
+            - name: Install gitleaks
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  GITLEAKS_VERSION: 8.30.1
+              run: |
+                  gh release download "v${GITLEAKS_VERSION}" --repo gitleaks/gitleaks --dir /tmp/gl \
+                      --pattern "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" --pattern "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+                  (cd /tmp/gl && sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt")
+                  tar -xzf "/tmp/gl/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C /tmp/gl
+                  sudo mv /tmp/gl/gitleaks /usr/local/bin/
+            - name: Scan
+              env:
+                  EVENT: ${{ github.event_name }}
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+                  BEFORE: ${{ github.event.before }}
+                  AFTER: ${{ github.sha }}
+              run: |
+                  range=""
+                  if [ "$EVENT" = pull_request ]; then
+                      range="$BASE_SHA..$HEAD_SHA"
+                  elif [ "$EVENT" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+                      range="$BEFORE..$AFTER"
+                  fi
+                  if [ -n "$range" ]; then
+                      gitleaks detect --source . --redact -v --log-opts="$range"
+                  else
+                      gitleaks detect --source . --redact -v
+                  fi
+
+    # Publishes the documentation (cd.yml) once the code is built and tested, only for a push to main.
+    cd:
+        needs: [config, unitTests, smoke]
+        if: >-
+            needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).cd
+            && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        uses: ./.github/workflows/cd.yml

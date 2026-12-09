@@ -1,0 +1,31 @@
+name: CD
+
+# Publishes the documentation to GitHub Pages. Only ci.yml calls it (job `cd`), after the tests pass on a push to main,
+# so it builds the commit that CI tested. A reusable workflow has no switch of its own: the calling job is the switch.
+on:
+    workflow_call:
+
+permissions:
+    contents: read
+
+jobs:
+    docs:
+        runs-on: ubuntu-latest
+        timeout-minutes: 20
+        permissions:
+            contents: read
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deployment.outputs.page_url }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - run: make -C app docs
+            - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+              with:
+                  path: app/build/docs
+            - id: deployment
+              uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,4 @@
+# The `$/...` syntax for the repository's own composite actions is too recent; `./...` works everywhere.
+rules:
+    self-repository:
+        disable: true

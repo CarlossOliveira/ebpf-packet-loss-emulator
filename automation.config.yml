@@ -1,0 +1,85 @@
+# The only place that switches the repository's automation on and off, and holds what each item works with.
+# Everything that can be switched is an object: `enabled` is the switch, `config` holds its parameters, and a workflow
+# also has `jobs` (each one a switchable object too).
+# app/tooling/scripts/automationConfig.mjs reads this file for the git hooks and the GitHub workflows. Every key is
+# required and an unknown key is an error, so a typo cannot leave something on while it looks off.
+# app/tooling/tests/automationConfig.test.mjs compares the jobs below with .github/workflows/, so a new job cannot skip its switch.
+
+# Git hooks (.githooks/), local only.
+hooks:
+    commitMsg:
+        enabled: true
+        # The Conventional Commits rules are defined here once (`&conventionalCommits`) and reused by the checks below.
+        # The preset already allows feat, fix, refactor, perf, docs, test, build, ci, chore, style and revert, and rejects a
+        # final period and a capitalised subject. Each rule is [level, always|never, value]; level 0 is off, 1 warns, 2 fails.
+        config: &conventionalCommits
+            extends: ["@commitlint/config-conventional"]
+            rules:
+                scope-case: [0, always, camel-case]
+                scope-format: [2, always]
+                # The soft limit (72) may be crossed only inside the last word, up to the hard cap (80).
+                header-max-length: [0, always, 72]
+                header-max-length-last-word: [2, always, { soft: 72, hard: 80 }]
+                body-max-line-length: [2, always, 100]
+                # The preset only warns on these two.
+                body-leading-blank: [2, always]
+                footer-leading-blank: [2, always]
+
+checks:
+    # The commits of a pull request and of a push to main.
+    commits:
+        enabled: true
+        config: *conventionalCommits
+    prTitle:
+        enabled: true
+        config: *conventionalCommits
+    prDescription:
+        enabled: true
+        config:
+            # Must match the headings of .github/pull_request_template.md (a test checks it).
+            sections: [Summary, Why, Test plan, Checklist]
+    issueTitle:
+        enabled: true
+        config: *conventionalCommits
+
+# `enabled: false` skips the whole workflow; a job set to false skips only that job and the jobs that need it.
+# `timeoutMinutes` stops a stuck job long before GitHub's 360-minute default.
+workflows:
+    ci:
+        enabled: true
+        jobs:
+            # Builds the loader and the modules once and shares them, with the compilation database, as an artifact.
+            build: { enabled: true, config: { timeoutMinutes: 30 } }
+            # Any warning fails the job; a deliberate exception is a `// NOLINT(<check>)` on the line, next to a `ponytail:`.
+            clangTidy:
+                enabled: true
+                config:
+                    timeoutMinutes: 15
+                    # The Annex K check asks for snprintf_s/memset_s, which glibc does not have.
+                    checks: ["clang-analyzer-core.*", "clang-analyzer-unix.*", "clang-analyzer-security.*", "-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling", "bugprone-*", "-bugprone-easily-swappable-parameters", "-bugprone-multi-level-implicit-pointer-conversion", "cert-*", "-cert-err33-c"]
+            cppcheck:
+                enabled: true
+                config:
+                    timeoutMinutes: 15
+                    # vmlinux.h is generated from the kernel's BTF and is not this project's code.
+                    suppress: [unknownMacro, missingIncludeSystem, "syntaxError:*/vmlinux.h", unmatchedSuppression, unusedFunction]
+            format: { enabled: true, config: { timeoutMinutes: 5 } }
+            # Layer check, unit tests with sanitizers and the drop-rate tests (root, in the runner).
+            unitTests: { enabled: true, config: { timeoutMinutes: 15 } }
+            # Loads both modules on a bridge between two namespaces and checks the CLI's output.
+            smoke: { enabled: true, config: { timeoutMinutes: 15 } }
+            # The tests of app/tooling (this file's reader, commitlint, PR description).
+            tooling: { enabled: true, config: { timeoutMinutes: 10 } }
+            # actionlint, zizmor and shellcheck over the workflows, the git hooks and the shell scripts.
+            workflows: { enabled: true, config: { timeoutMinutes: 10 } }
+            # gitleaks over the pushed commits (the whole history when the range is unknown).
+            secrets: { enabled: true, config: { timeoutMinutes: 10 } }
+            # Calls cd.yml (Doxygen and MkDocs to GitHub Pages) after the tests, on a push to main. A job that calls a
+            # reusable workflow cannot set `timeout-minutes`; cd.yml sets its own.
+            cd: { enabled: true }
+    conventions:
+        enabled: true
+        jobs:
+            pr: { enabled: true, config: { timeoutMinutes: 10 } }
+            push: { enabled: true, config: { timeoutMinutes: 10 } }
+            issue: { enabled: true, config: { timeoutMinutes: 5 } }

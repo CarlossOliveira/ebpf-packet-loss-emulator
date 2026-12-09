@@ -1,0 +1,13 @@
+#!/bin/sh
+# Checks the commit message against Conventional Commits, with the rules of hooks.commitMsg in automation.config.yml.
+# Install: pnpm -C app install (its `prepare` runs git config core.hooksPath .githooks)
+# There is no variable to skip this hook on purpose: the CI checks the same rules on every push and pull request.
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+# An invalid automation.config.yml aborts the commit (set -e).
+enabled=$(node app/tooling/scripts/automationConfig.mjs get hooks.commitMsg.enabled)
+if [ "$enabled" = "true" ]; then
+    exec node app/tooling/scripts/commitlint.mjs hooks.commitMsg --edit "$1"
+fi

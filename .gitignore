@@ -26,6 +26,12 @@ compile_commands.json
 # BPF generated headers
 vmlinux.h
 
+# What app/tooling/scripts/dependency_manager.sh built from source, for uninstall
+.source-installs
+
+# Node tooling (app/package.json)
+node_modules/
+
 # Ignore virtual environment directories
 venv/
 .venv/
@@ -38,6 +44,6 @@ __pycache__/
 
 *.gitignore.*
 
-# Env: só os ficheiros .example entram no repositório (os reais ficam locais).
+# Env files stay local; only the .example files are tracked.
 *.env*
 !*.env.example

@@ -1,0 +1,124 @@
+name: Conventions
+
+# Checks Conventional Commits on commits, pull request titles and issue titles (app/tooling/scripts/commitlint.mjs),
+# and that pull request descriptions fill in .github/pull_request_template.md (app/tooling/scripts/lintPrBody.mjs).
+on:
+    pull_request:
+        types: [opened, edited, synchronize, reopened]
+    push:
+        branches: [main]
+    issues:
+        types: [opened, edited]
+
+concurrency:
+    group: conventions-${{ github.event_name }}-${{ github.event.pull_request.number || github.event.issue.number || github.ref }}
+    cancel-in-progress: true
+
+permissions:
+    contents: read
+
+jobs:
+    config:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        outputs:
+            enabled: ${{ steps.read.outputs.enabled }}
+            jobs: ${{ steps.read.outputs.jobs }}
+            timeouts: ${{ steps.read.outputs.timeouts }}
+            checks: ${{ steps.read.outputs.checks }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  sparse-checkout: |
+                      .github
+                      app/tooling
+            - uses: ./.github/actions/setup
+            - id: read
+              run: node app/tooling/scripts/automationConfig.mjs github conventions >> "$GITHUB_OUTPUT"
+
+    pr:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).pr && github.event_name == 'pull_request'
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).pr }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+                  # commitlint only reads the messages: all commits, without trees or blobs.
+                  filter: tree:0
+                  sparse-checkout: |
+                      .github
+                      app/tooling
+            - uses: ./.github/actions/setup
+            # Editing the title or the description does not change the commits.
+            - name: Commits
+              if: fromJSON(needs.config.outputs.checks).commits && github.event.action != 'edited'
+              run: node app/tooling/scripts/commitlint.mjs checks.commits --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+              env:
+                  BASE_SHA: ${{ github.event.pull_request.base.sha }}
+                  HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+            # SECURITY: the title and the description come from the user, so they go through env and never into the script.
+            - name: Title
+              if: fromJSON(needs.config.outputs.checks).prTitle
+              run: printf '%s\n' "$PR_TITLE" | node app/tooling/scripts/commitlint.mjs checks.prTitle --verbose
+              env:
+                  PR_TITLE: ${{ github.event.pull_request.title }}
+            # Dependabot writes its own descriptions.
+            - name: Description
+              if: fromJSON(needs.config.outputs.checks).prDescription && github.actor != 'dependabot[bot]'
+              run: node app/tooling/scripts/lintPrBody.mjs
+              env:
+                  PR_BODY: ${{ github.event.pull_request.body }}
+
+    push:
+        # An all-zero `before` means a new branch, with no previous tip to compare with.
+        needs: config
+        if: >-
+            needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).push
+            && github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).push }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+                  filter: tree:0
+                  sparse-checkout: |
+                      .github
+                      app/tooling
+            - uses: ./.github/actions/setup
+            # A force-push removes the old tip from the clone; the hook and the PR job already covered those commits.
+            - name: Commits
+              if: fromJSON(needs.config.outputs.checks).commits
+              run: |
+                  if ! git cat-file -e "$BEFORE_SHA^{commit}" 2>/dev/null; then
+                      echo "::notice::previous tip missing (force-push); commits not checked here"
+                      exit 0
+                  fi
+                  node app/tooling/scripts/commitlint.mjs checks.commits --from "$BEFORE_SHA" --to "$AFTER_SHA" --verbose
+              env:
+                  BEFORE_SHA: ${{ github.event.before }}
+                  AFTER_SHA: ${{ github.sha }}
+
+    issue:
+        needs: config
+        if: needs.config.outputs.enabled == 'true' && fromJSON(needs.config.outputs.jobs).issue && github.event_name == 'issues'
+        runs-on: ubuntu-latest
+        timeout-minutes: ${{ fromJSON(needs.config.outputs.timeouts).issue }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+                  sparse-checkout: |
+                      .github
+                      app/tooling
+            - uses: ./.github/actions/setup
+            - name: Title
+              if: fromJSON(needs.config.outputs.checks).issueTitle
+              run: printf '%s\n' "$ISSUE_TITLE" | node app/tooling/scripts/commitlint.mjs checks.issueTitle --verbose
+              env:
+                  ISSUE_TITLE: ${{ github.event.issue.title }}

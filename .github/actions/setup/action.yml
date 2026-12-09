@@ -1,0 +1,19 @@
+name: Setup tooling
+description: Node and pnpm (version from app/package.json) and a frozen-lockfile install of app/package.json.
+
+runs:
+    using: composite
+    steps:
+        - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+          with:
+              package_json_file: app/package.json
+        - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+          with:
+              node-version: 24
+              cache: pnpm
+              cache-dependency-path: app/pnpm-lock.yaml
+        # The lifecycle scripts stay off, which also skips the `prepare` that points git at .githooks.
+        - name: Install
+          shell: bash
+          working-directory: app
+          run: pnpm install --frozen-lockfile --ignore-scripts
