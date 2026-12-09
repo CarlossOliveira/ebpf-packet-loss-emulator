@@ -36,6 +36,13 @@ Dependencies only point down. The order of each folder is declared in `app/tooli
 - **Sanitizers:** only in the test builds. The shipped binary runs as root and is built without them.
 - **New module:** follow [developing new modules](../deployment/github-pages/source/development/developing_new_modules.md).
 
+## Contribution flow
+
+1. **Open an issue first**, with the bug or feature form. Wait for a maintainer to confirm the approach on larger changes.
+2. **Fork, branch and open a pull request** from anyone: no write access is needed. The description must contain `Closes #<issue>`, which links the issue to the pull request and closes it on merge. The `conventions` check fails without it.
+3. **Get three approvals** from collaborators. A new push dismisses earlier approvals, and the last pusher cannot approve their own push.
+4. **Squash merge** when every CI job is green and every conversation is resolved. The pull request title becomes the commit.
+
 ## Commits, pull requests and issues: Conventional Commits
 
 [Conventional Commits 1.0.0](https://www.conventionalcommits.org), checked by commitlint with the rules in `hooks.commitMsg.config` of `automation.config.yml`.
@@ -51,7 +58,7 @@ Dependencies only point down. The order of each folder is declared in `app/tooli
 - **Types:** `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `build`, `ci`, `chore`, `style`, `revert`.
 - **Subject:** imperative, lowercase, no final period. The header has up to 72 characters; only its last word may cross that, up to 80.
 - **Scope:** optional, words of letters and digits joined by `-` or `.` (`bpf-modules`, `loader`, `cli.commands`).
-- **Pull request:** the title follows the same format, because it becomes the merge commit. The description fills `Summary`, `Why` and `Test plan` and ticks every `Checklist` box (an item that does not apply is ticked with "n/a" and the reason).
+- **Pull request:** the description links an issue (`Closes #123`); the title follows the same format, because it becomes the merge commit. The description fills `Summary`, `Why` and `Test plan` and ticks every `Checklist` box (an item that does not apply is ticked with "n/a" and the reason).
 - **Issue:** use the forms (`bug` or `feature`). The title starts with `fix:` or `feat:`.
 - **Where it is enforced:** the `commit-msg` hook (no override) and the `conventions` workflow (PR commits, pushes to `main`, PR title and description, issue title). Older commits are not reviewed.
 
@@ -63,4 +70,4 @@ A new job in a workflow needs `needs: config`, an `if:` with its switch, a `time
 
 ## Repository rulesets
 
-`.github/rulesets/` holds the branch and tag rules as JSON, so the settings are reviewable. `main` takes only squash-merged pull requests with every CI job and the `pr` conventions check green, with no bypass and no force-push. GitHub does not read these files by itself. Import them in **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**, or run `gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main.json`. Update a changed job name in `main.json` too.
+`.github/rulesets/` holds the branch and tag rules as JSON, so the settings are reviewable. `main` takes only squash-merged pull requests with three approvals, every CI job and the `pr` conventions check green, and no force-push. Only a repository admin can bypass it, and only through a pull request. GitHub does not read these files by itself. Import them in **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**, or run `gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main.json`. Update a changed job name in `main.json` too.

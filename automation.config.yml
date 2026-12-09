@@ -38,6 +38,8 @@ checks:
         config:
             # Must match the headings of .github/pull_request_template.md (a test checks it).
             sections: [Summary, Why, Test plan, Checklist]
+            # Every pull request must close an issue ("Closes #123"), so the issue is linked to it. Dependabot is exempt.
+            requireIssueLink: true
     issueTitle:
         enabled: true
         config: *conventionalCommits

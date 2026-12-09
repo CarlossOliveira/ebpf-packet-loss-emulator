@@ -25,7 +25,10 @@ function readSections(body) {
     return sections;
 }
 
-export function findProblems(body, requiredSections) {
+// "Closes #12", "fixes #12" or "resolves owner/repo#12": the keywords GitHub uses to link and close an issue.
+const ISSUE_LINK = /\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\s+([\w.-]+\/[\w.-]+)?#\d+/i;
+
+export function findProblems(body, requiredSections, requireIssueLink = false) {
     const sections = readSections(body);
     const problems = [];
 
@@ -36,6 +39,10 @@ export function findProblems(body, requiredSections) {
         } else if (content.trim() === "") {
             problems.push(`section "## ${name}" is empty`);
         }
+    }
+
+    if (requireIssueLink && !ISSUE_LINK.test(stripComments(body))) {
+        problems.push('no linked issue: add "Closes #<number>" (open an issue first)');
     }
 
     // This only proves nobody skipped a question: an item ticked with "n/a" and a reason is the way out.
@@ -50,7 +57,8 @@ export function findProblems(body, requiredSections) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-    const problems = findProblems(process.env.PR_BODY ?? "", loadConfig().checks.prDescription.config.sections);
+    const { sections, requireIssueLink } = loadConfig().checks.prDescription.config;
+    const problems = findProblems(process.env.PR_BODY ?? "", sections, requireIssueLink);
     if (problems.length > 0) {
         console.error("PR description does not follow .github/pull_request_template.md:");
         for (const problem of problems) {

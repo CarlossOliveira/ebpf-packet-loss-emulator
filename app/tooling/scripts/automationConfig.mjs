@@ -28,7 +28,7 @@ export const SHAPE = {
     checks: {
         commits: { ...TOGGLE, config: COMMITLINT_CONFIG },
         prTitle: { ...TOGGLE, config: COMMITLINT_CONFIG },
-        prDescription: { ...TOGGLE, config: { sections: "strings" } },
+        prDescription: { ...TOGGLE, config: { sections: "strings", requireIssueLink: "boolean" } },
         issueTitle: { ...TOGGLE, config: COMMITLINT_CONFIG },
     },
     workflows: {

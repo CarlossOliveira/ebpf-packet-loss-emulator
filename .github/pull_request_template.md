@@ -11,7 +11,7 @@ The section titles stay as they are: the CI checks them (checks.prDescription in
 
 ## Why
 
-<!-- The problem or motivation. Link the issue with "Closes #123". -->
+<!-- The problem or motivation. Open an issue first and link it with "Closes #123": a pull request without a linked issue fails the check. -->
 
 ## Test plan
 
