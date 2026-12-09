@@ -1,4 +1,5 @@
 # The owner reviews every change. The `main` ruleset requires code owner review, so every pull request needs the
-# owner's approval besides the three of the ruleset. The `protected-files` push ruleset also blocks this file and
-# .github/rulesets/ for everyone but an admin.
+# owner's approval besides the three of the ruleset.
+# ponytail: a push ruleset (file_path_restriction) would block edits to this file and .github/rulesets/ outright, but it
+# is not available on a personal-account repository. Anyone can still open a pull request that touches them; it cannot merge without the owner.
 * @CarlossOliveira
