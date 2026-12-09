@@ -1,4 +1,4 @@
-# Reviewers requested automatically when these paths change.
-# The `protected-paths` push ruleset already rejects any push that touches them, except from an admin.
-/.github/CODEOWNERS @CarlossOliveira
-/.github/rulesets/ @CarlossOliveira
+# The owner reviews every change. The `main` ruleset requires code owner review, so every pull request needs the
+# owner's approval besides the three of the ruleset. The `protected-paths` push ruleset also blocks this file and
+# .github/rulesets/ for everyone but an admin.
+* @CarlossOliveira

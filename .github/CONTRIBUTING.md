@@ -40,7 +40,7 @@ Dependencies only point down. The order of each folder is declared in `app/tooli
 
 1. **Open an issue first**, with the bug or feature form. Wait for a maintainer to confirm the approach on larger changes.
 2. **Fork, branch and open a pull request** from anyone: no write access is needed. The description must contain `Closes #<issue>`, which links the issue to the pull request and closes it on merge. The `conventions` check fails without it.
-3. **Get three approvals** from collaborators. A new push dismisses earlier approvals, and the last pusher cannot approve their own push.
+3. **Get three approvals** from collaborators, one of them the code owner (the repository owner, who reviews everything). A new push dismisses earlier approvals, and the last pusher cannot approve their own push.
 4. **Squash merge** when every CI job is green and every conversation is resolved. The pull request title becomes the commit.
 
 ## Commits, pull requests and issues: Conventional Commits
@@ -70,4 +70,4 @@ A new job in a workflow needs `needs: config`, an `if:` with its switch, a `time
 
 ## Repository rulesets
 
-`.github/rulesets/` holds the branch and tag rules as JSON, so the settings are reviewable. `main` takes only squash-merged pull requests with three approvals, every CI job and the `pr` conventions check green, and no force-push. Only a repository admin can bypass it, and only through a pull request. The `protected-paths` push ruleset rejects any push to any branch, and any pull request commit, that touches `.github/CODEOWNERS` or `.github/rulesets/`. Only the admin role bypasses it, and only an admin can edit the rulesets in the GitHub settings. GitHub does not read these files by itself. Import them in **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**, or run `gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/<file>.json` for each file. Update a changed job name in `main.json` too.
+`.github/rulesets/` holds the branch and tag rules as JSON, so the settings are reviewable. `main` takes only squash-merged pull requests with three approvals including the code owner's, every CI job and the `pr` conventions check green, and no force-push. Only a repository admin can bypass it, and only through a pull request. The `protected-paths` push ruleset rejects any push to any branch, and any pull request commit, that touches `.github/CODEOWNERS` or `.github/rulesets/`. Only the admin role bypasses it, and only an admin can edit the rulesets in the GitHub settings. GitHub does not read these files by itself. Import them in **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**, or run `gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/<file>.json` for each file. Update a changed job name in `main.json` too.
