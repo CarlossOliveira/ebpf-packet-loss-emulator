@@ -60,3 +60,7 @@ Dependencies only point down. The order of each folder is declared in `app/tooli
 `automation.config.yml` is the only place that switches hooks, checks, workflows and jobs on or off, and holds their parameters. Each item is `{ enabled, config }`; a workflow also has `jobs`. Only `app/tooling/scripts/automationConfig.mjs` reads it. Every key is required, and an unknown key or a non-boolean switch is an error: the hook aborts and the CI fails in the `config` job.
 
 A new job in a workflow needs `needs: config`, an `if:` with its switch, a `timeout-minutes` from the config, and a key in the YAML and in `SHAPE`. `pnpm -C app test` fails if a job escapes.
+
+## Repository rulesets
+
+`.github/rulesets/` holds the branch and tag rules as JSON, so the settings are reviewable. `main` takes only squash-merged pull requests with every CI job and the `pr` conventions check green, with no bypass and no force-push. GitHub does not read these files by itself. Import them in **Settings** → **Rules** → **Rulesets** → **New ruleset** → **Import a ruleset**, or run `gh api -X POST repos/<owner>/<repo>/rulesets --input .github/rulesets/main.json`. Update a changed job name in `main.json` too.
