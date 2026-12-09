@@ -2,14 +2,14 @@ site_name: eBPF Packet Loss Emulator
 site_description: An extensible network impairment framework built upon the Extended Berkeley Packet Filter (eBPF) technology, designed to emulate packet loss under controlled and configurable conditions.
 site_author: Carlos Miguel Oliveira
 
-docs_dir: .
+docs_dir: ..
 site_dir: build
 use_directory_urls: true
 
-# docs_dir is this folder, so the build files would be published as pages.
+# docs_dir is the parent folder, so the build files would be published as pages.
 exclude_docs: |
   Doxyfile
-  mkdocs.yml
+  config/
   plugins/
   requirements.txt
 
@@ -18,10 +18,10 @@ plugins:
   - mermaid2
   - gen-files:
       scripts:
-        - plugins/mkdocs/import_to_virtual_file_tree.py
+        - ../plugins/mkdocs/import_to_virtual_file_tree.py
 
 hooks:
-  - plugins/mkdocs/rewrite_html_references.py
+  - ../plugins/mkdocs/rewrite_html_references.py
 
 markdown_extensions:
   - md_in_html

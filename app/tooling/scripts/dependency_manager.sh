@@ -244,7 +244,7 @@ build_docs() {
 
     MKDOCS="$DOC_VENV/bin/mkdocs"
 
-    "$MKDOCS" build -f "$DOCS_DIR/mkdocs.yml" -d "$PROJECT_ROOT/app/build/docs"
+    "$MKDOCS" build -f "$DOCS_DIR/config/mkdocs.yml" -d "$PROJECT_ROOT/app/build/docs"
 
     echo "[+] Docs built"
 }
