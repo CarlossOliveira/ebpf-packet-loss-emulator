@@ -1,2 +1,4 @@
-# Reviewers requested automatically on every pull request.
-* @CarlossOliveira
+# Only the owner can approve a change to these paths. The `main` ruleset requires code owner review.
+# Everything else needs only the three approvals of the ruleset.
+/.github/CODEOWNERS @CarlossOliveira
+/.github/rulesets/ @CarlossOliveira
