@@ -75,6 +75,9 @@
                     },
                     {
                         "context": "pr"
+                    },
+                    {
+                        "context": "protectedPaths"
                     }
                 ]
             }
