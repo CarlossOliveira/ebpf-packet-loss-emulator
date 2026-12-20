@@ -1,0 +1,35 @@
+name: Protected paths
+
+# HARDLOCK (user decision, 2026-12-20): only the owner (the code owner, with bypass) changes the rulesets, CODEOWNERS and this
+# workflow. A pull request from anyone else that touches them fails the `protectedPaths` check, required on main.
+# It stays out of automation.config.yml on purpose (no switch) and the path list is written here.
+# SECURITY: it uses pull_request_target, which runs the version of this file already on the target branch, so a pull request
+# cannot change or disable it. It never checks out or runs pull request code: it only reads the file list through the API.
+on:
+    pull_request_target: # zizmor: ignore[dangerous-triggers] -- see SECURITY above
+        types: [opened, synchronize, reopened, edited]
+        branches: [main]
+
+permissions: {}
+
+jobs:
+    protectedPaths:
+        if: github.event.pull_request.user.login != github.repository_owner
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions:
+            pull-requests: read
+        steps:
+            # It includes the old name of a renamed file: moving a file out of the folder counts too.
+            - name: Protected paths
+              run: |
+                  files=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)')
+                  if printf '%s\n' "$files" | grep -E -x -e '\.github/rulesets/.*' -e '\.github/CODEOWNERS' -e '\.github/workflows/protected-paths\.yml'; then
+                      echo "::error::Only the code owner may change these files"
+                      exit 1
+                  fi
+                  echo "No protected path changed"
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPO: ${{ github.repository }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}

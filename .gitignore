@@ -1,49 +1,50 @@
-# Object files
+# Compilação: objetos, executáveis e pastas de saída.
 *.o
 *.d
 *.obj
 *.elf
-
-# Executables
 *.exe
 *.out
 *.app
-
-# Output directories
 build/
 api/
+compile_commands.json
 
-# Logs
+# Cabeçalhos BPF gerados a partir do kernel da máquina.
+vmlinux.h
+
+# Instalações feitas pelo app/tooling/scripts/dependency_manager.sh.
+# O script regista aqui o que compilou do código-fonte, para o desinstalar depois.
+.source-installs
+
+# Logs.
 logs/
 *.log
 
-# IDE configurations
-.vscode/
-
-# Compile commands
-compile_commands.json
-
-# BPF generated headers
-vmlinux.h
-
-# What app/tooling/scripts/dependency_manager.sh built from source, for uninstall
-.source-installs
-
-# Node tooling (app/package.json)
+# Node (app/package.json).
 node_modules/
 
-# Ignore virtual environment directories
+# Python: ambientes virtuais, bytecode e cache.
 venv/
 .venv/
 docs-venv/
 .docs-venv/
-
-# Python bytecode and cache
 *.pyc
 __pycache__/
 
+# Editores.
+.vscode/
+
+# Backups do .gitignore ficam locais.
+*.gitignore
 *.gitignore.*
 
-# Env files stay local; only the .example files are tracked.
-*.env*
-!*.env.example
+# Ficheiros env ficam locais.
+*.env
+.env.*
+*.environment
+.environment.*
+
+# Só o .gitignore e os *.example entram no repositório.
+!.gitignore
+!*.example
